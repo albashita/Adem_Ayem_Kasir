@@ -52,7 +52,8 @@ class StockItemController extends Controller
         $movements = $query->get()->map(fn ($m) => [
             'id'          => $m->id_pergerakan_stok,
             'date'        => $m->tanggal_dibuat?->toIso8601String(),
-            'item_name'   => $m->stockItem?->nama_barang ?? '-',
+            // Gunakan snapshot nama jika bahan sudah dihapus (stockItem null)
+            'item_name'   => $m->stockItem?->nama_barang ?? $m->nama_barang_snapshot ?? '-',
             'unit'        => $m->stockItem?->satuan ?? '-',
             'type'        => $m->jenis_pergerakan === 'masuk' ? 'in' : 'out',
             'quantity'    => $m->jumlah,
@@ -91,6 +92,8 @@ class StockItemController extends Controller
         $validated = $request->validate([
             'nama_barang'   => [
                 'required', 'string', 'max:35',
+                // Unique check hanya terhadap bahan yang masih ada di DB
+                // (UNIQUE index DB sudah dihapus; validasi dipindah ke sini)
                 Rule::unique('stok_barang', 'nama_barang'),
             ],
             'satuan'        => 'required|in:gram,liter,pcs',
@@ -241,32 +244,45 @@ class StockItemController extends Controller
     }
 
     /**
-     * Hapus bahan baku.
+     * Hapus bahan baku secara permanen.
+     *
+     * Strategi:
+     * - Snapshot nama bahan disimpan ke kolom `nama_barang_snapshot` di
+     *   semua baris pergerakan_stok sebelum bahan dihapus.
+     * - FK di pergerakan_stok sudah diset ON DELETE SET NULL → histori
+     *   mutasi tetap ada, hanya FK-nya menjadi NULL.
+     * - Baris menu_bahan (resep) yang merujuk bahan ini dihapus dulu
+     *   (resep tidak valid tanpa bahan).
+     * - Bahan dihapus permanen. Nama bahan bebas dipakai lagi.
      */
     public function destroy(StockItem $stockItem): JsonResponse
     {
-        $hasMovements = $stockItem->movements()->exists();
-        $hasRecipe    = $stockItem->menuIngredients()->exists();
+        $namaBarang = $stockItem->nama_barang;
 
-        if ($hasMovements || $hasRecipe) {
-            $stockItem->update(['status_aktif' => false]);
+        DB::transaction(function () use ($stockItem, $namaBarang) {
+            // 1. Simpan snapshot nama bahan ke seluruh riwayat mutasi
+            //    yang belum punya snapshot (atau update semua untuk konsistensi).
+            DB::table('pergerakan_stok')
+                ->where('stok_barang_id_stok_barang', $stockItem->id_stok_barang)
+                ->whereNull('nama_barang_snapshot')
+                ->update(['nama_barang_snapshot' => $namaBarang]);
 
-            $reasons = [];
-            if ($hasMovements) $reasons[] = 'riwayat pergerakan stok';
-            if ($hasRecipe)    $reasons[] = 'resep menu';
-            $reasonText = implode(' dan ', $reasons);
+            // 2. Hapus semua entri resep (menu_bahan) yang mereferensikan
+            //    bahan ini. Resep tanpa bahan tidak lagi valid.
+            DB::table('menu_bahan')
+                ->where('stok_barang_id_stok_barang', $stockItem->id_stok_barang)
+                ->delete();
 
-            return response()->json([
-                'status'  => 'archived',
-                'message' => "Bahan \"{$stockItem->nama_barang}\" berhasil dihapus dari daftar bahan aktif dan diarsipkan (karena memiliki {$reasonText} yang tetap tersimpan).",
-            ]);
-        }
-
-        $stockItem->delete();
+            // 3. Hapus bahan secara permanen.
+            //    FK pergerakan_stok → stok_barang sudah ON DELETE SET NULL,
+            //    sehingga histori mutasi tetap ada (FK-nya NULL, nama terbaca
+            //    dari nama_barang_snapshot).
+            $stockItem->delete();
+        });
 
         return response()->json([
             'status'  => 'deleted',
-            'message' => "Bahan \"{$stockItem->nama_barang}\" berhasil dihapus secara permanen.",
+            'message' => "Bahan \"{$namaBarang}\" berhasil dihapus secara permanen. Riwayat mutasi tetap tersimpan.",
         ]);
     }
 

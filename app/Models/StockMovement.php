@@ -21,6 +21,7 @@ class StockMovement extends Model
         'deskripsi',
         'pengguna_id_pengguna',
         'stok_barang_id_stok_barang',
+        'nama_barang_snapshot',
         // Compatibility aliases:
         'type',
         'quantity',
