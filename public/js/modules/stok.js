@@ -98,8 +98,11 @@ function renderStokTable() {
   }
 
   body.innerHTML = stokData.map(item => {
-    const stock = Number(item.current_stock) || 0;
-    const minSt = Number(item.minimum_stock) || 0;
+    const stock  = Number(item.stok_saat_ini ?? item.current_stock) || 0;
+    const minSt  = Number(item.stok_minimum ?? item.minimum_stock) || 0;
+    const itemId = item.id_stok_barang ?? item.id_stock_item;
+    const name   = item.nama_barang ?? item.name ?? '';
+    const unit   = item.satuan ?? item.unit ?? '';
 
     const stockStatus = stock <= 0
       ? '<span class="stock-status-badge badge-danger">Habis</span>'
@@ -107,29 +110,29 @@ function renderStokTable() {
         ? '<span class="stock-status-badge badge-warning">Menipis</span>'
         : '<span class="stock-status-badge badge-success">Aman</span>';
 
-    return `<tr id="stockRow_${item.id_stock_item}">
-      <td><strong>${escapeHTML(item.name)}</strong></td>
+    return `<tr id="stockRow_${itemId}">
+      <td><strong>${escapeHTML(name)}</strong></td>
       <td><span class="val">${stock}</span></td>
-      <td>${escapeHTML(item.unit)}</td>
+      <td>${escapeHTML(unit)}</td>
       <td>${minSt}</td>
       <td class="cell-center">${stockStatus}</td>
       <td class="aksi-cell">
         <div class="aksi-group">
           <button type="button" class="btn-icon btn-icon-add" title="Tambah stok" aria-label="Tambah stok"
-                  onclick="openStockIn(${item.id_stock_item})">
+                  onclick="openStockIn(${itemId})">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
               <line x1="12" y1="5" x2="12" y2="19"></line>
               <line x1="5" y1="12" x2="19" y2="12"></line>
             </svg>
           </button>
           <button type="button" class="btn-icon btn-icon-minus" title="Kurangi stok" aria-label="Kurangi stok"
-                  onclick="openStockOut(${item.id_stock_item})">
+                  onclick="openStockOut(${itemId})">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
               <line x1="5" y1="12" x2="19" y2="12"></line>
             </svg>
           </button>
-          <button type="button" class="btn-action-edit" onclick="openEditStokModal(${item.id_stock_item})">Ubah</button>
-          <button type="button" class="btn-action-delete" onclick="confirmHapusBahan(${item.id_stock_item})">Hapus</button>
+          <button type="button" class="btn-action-edit" onclick="openEditStokModal(${itemId})">Ubah</button>
+          <button type="button" class="btn-action-delete" onclick="confirmHapusBahan(${itemId})">Hapus</button>
         </div>
       </td>
     </tr>`;
@@ -215,7 +218,7 @@ function getStokFilterRange() {
 }
 
 // ─── Modal Tambah / Edit Bahan ────────────────────────────────────────────────
-const ALLOWED_UNITS = ['gram', 'liter', 'pcs', 'ekor'];
+const ALLOWED_UNITS = ['gram', 'liter', 'pcs'];
 
 function openTambahStokModal() {
   editingStokId = null;
@@ -235,15 +238,15 @@ function openTambahStokModal() {
 }
 
 function openEditStokModal(id) {
-  const item = stokData.find(i => Number(i.id_stock_item) === Number(id));
+  const item = stokData.find(i => Number(i.id_stok_barang ?? i.id_stock_item) === Number(id));
   if (!item) { alert('Bahan tidak ditemukan.'); return; }
 
   editingStokId = id;
 
   document.getElementById('stokFormTitle').textContent = 'Ubah Bahan';
-  document.getElementById('iName').value               = item.name;
-  document.getElementById('iUnit').value               = item.unit || 'gram';
-  document.getElementById('iMinStock').value           = item.minimum_stock;
+  document.getElementById('iName').value               = item.nama_barang ?? item.name ?? '';
+  document.getElementById('iUnit').value               = item.satuan ?? item.unit ?? 'gram';
+  document.getElementById('iMinStock').value           = item.stok_minimum ?? item.minimum_stock ?? 0;
   document.getElementById('iDesc').value               = item.description || '';
   document.getElementById('iSaveBtn').textContent      = 'Update';
   document.getElementById('stokItemError').textContent = '';
@@ -287,14 +290,32 @@ async function saveInventoryItem() {
       res = await fetch(stokUrl('update', editingStokId), {
         method:  'PUT',
         headers: stokHeaders(),
-        body:    JSON.stringify({ name, unit, minimum_stock: minStock, description: desc || null }),
+        body:    JSON.stringify({
+          nama_barang:   name,
+          name:          name,
+          satuan:        unit,
+          unit:          unit,
+          stok_minimum:  minStock,
+          minimum_stock: minStock,
+          description:   desc || null,
+        }),
       });
     } else {
       // Create (POST)
       res = await fetch(stokUrl('store'), {
         method:  'POST',
         headers: stokHeaders(),
-        body:    JSON.stringify({ name, unit, minimum_stock: minStock, initial_stock: initSt, description: desc || null }),
+        body:    JSON.stringify({
+          nama_barang:   name,
+          name:          name,
+          satuan:        unit,
+          unit:          unit,
+          stok_minimum:  minStock,
+          minimum_stock: minStock,
+          stok_saat_ini: initSt,
+          initial_stock: initSt,
+          description:   desc || null,
+        }),
       });
     }
 
@@ -304,8 +325,10 @@ async function saveInventoryItem() {
       const DUPLICATE_MSG = 'Nama bahan sudah terdaftar. Silakan gunakan nama bahan lain.';
       let isDuplicate = false;
 
-      if (result.errors && result.errors.name) {
-        const nameErrors = Array.isArray(result.errors.name) ? result.errors.name : [result.errors.name];
+      const hasNameError = result.errors && (result.errors.nama_barang || result.errors.name);
+      if (hasNameError) {
+        const rawErrors = result.errors.nama_barang || result.errors.name;
+        const nameErrors = Array.isArray(rawErrors) ? rawErrors : [rawErrors];
         if (nameErrors.some(err => typeof err === 'string' && (err.toLowerCase().includes('sudah terdaftar') || err.toLowerCase().includes('already been taken')))) {
           isDuplicate = true;
         }
@@ -339,7 +362,7 @@ async function saveInventoryItem() {
 
 // ─── Hapus Bahan ──────────────────────────────────────────────────────────────
 function confirmHapusBahan(id) {
-  const item = stokData.find(i => Number(i.id_stock_item) === Number(id));
+  const item = stokData.find(i => Number(i.id_stok_barang ?? i.id_stock_item) === Number(id));
   if (!item) {
     showStokMessage('Bahan tidak ditemukan.', true);
     return;
@@ -349,7 +372,7 @@ function confirmHapusBahan(id) {
 
   const nameEl = document.getElementById('deleteStockItemName');
   if (nameEl) {
-    nameEl.textContent = item.name;
+    nameEl.textContent = item.nama_barang ?? item.name ?? '';
   }
 
   const modal = document.getElementById('deleteStokModal');
@@ -418,11 +441,14 @@ async function executeDeleteStock() {
 
 // ─── Stok Masuk (icon +) ──────────────────────────────────────────────────────
 function openStockIn(id) {
-  const item = stokData.find(i => i.id_stock_item === id);
+  const item = stokData.find(i => Number(i.id_stok_barang ?? i.id_stock_item) === Number(id));
   if (!item) return;
 
   stockInId = id;
-  document.getElementById('stockInName').textContent   = `${item.name} (stok: ${item.current_stock} ${item.unit})`;
+  const name = item.nama_barang ?? item.name ?? '';
+  const currentStock = item.stok_saat_ini ?? item.current_stock ?? 0;
+  const unit = item.satuan ?? item.unit ?? '';
+  document.getElementById('stockInName').textContent   = `${name} (stok: ${currentStock} ${unit})`;
   document.getElementById('stockInQty').value          = '1';
   document.getElementById('stockInSource').value       = 'purchase';
   document.getElementById('stockInDesc').value         = '';
@@ -474,17 +500,20 @@ async function confirmStockIn() {
 
 // ─── Stok Keluar (icon −) ─────────────────────────────────────────────────────
 function openStockOut(id) {
-  const item = stokData.find(i => i.id_stock_item === id);
+  const item = stokData.find(i => Number(i.id_stok_barang ?? i.id_stock_item) === Number(id));
   if (!item) return;
-  if (Number(item.current_stock) <= 0) {
+  const currentStock = Number(item.stok_saat_ini ?? item.current_stock) || 0;
+  if (currentStock <= 0) {
     showStokMessage('Stok sudah habis, tidak bisa dikurangi.', true);
     return;
   }
 
   stockOutId = id;
-  document.getElementById('stockOutName').textContent  = `${item.name} (stok: ${item.current_stock} ${item.unit})`;
+  const name = item.nama_barang ?? item.name ?? '';
+  const unit = item.satuan ?? item.unit ?? '';
+  document.getElementById('stockOutName').textContent  = `${name} (stok: ${currentStock} ${unit})`;
   document.getElementById('stockOutQty').value         = '1';
-  document.getElementById('stockOutQty').max           = item.current_stock;
+  document.getElementById('stockOutQty').max           = currentStock;
   document.getElementById('stockOutReason').value      = 'used';
   document.getElementById('stockOutDesc').value        = '';
   document.getElementById('stockOutError').textContent = '';
@@ -498,7 +527,7 @@ function closeStockOut() {
 }
 
 async function confirmStockOut() {
-  const item   = stokData.find(i => i.id_stock_item === stockOutId);
+  const item   = stokData.find(i => Number(i.id_stok_barang ?? i.id_stock_item) === Number(stockOutId));
   const qty    = parseInt(document.getElementById('stockOutQty').value, 10);
   const reason = document.getElementById('stockOutReason').value;
   const desc   = document.getElementById('stockOutDesc').value.trim();
@@ -508,8 +537,9 @@ async function confirmStockOut() {
   errEl.textContent = '';
 
   if (!item) return;
+  const currentStock = Number(item.stok_saat_ini ?? item.current_stock) || 0;
   if (!(qty > 0))                  { errEl.textContent = 'Jumlah harus lebih dari 0.'; return; }
-  if (qty > item.current_stock)    { errEl.textContent = `Jumlah melebihi stok (${item.current_stock}).`; return; }
+  if (qty > currentStock)          { errEl.textContent = `Jumlah melebihi stok (${currentStock}).`; return; }
   if (reason === 'other' && !desc) { errEl.textContent = 'Keterangan wajib diisi untuk alasan "Lainnya".'; return; }
 
   btn.disabled = true;

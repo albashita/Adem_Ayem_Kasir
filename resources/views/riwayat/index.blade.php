@@ -232,7 +232,6 @@
     <div class="modal-close" onclick="closeReceiptModal()">✕</div>
     <h3 style="margin-top:0;">Struk Pembayaran</h3>
     <div class="receipt-onscreen" id="receiptModalBody"></div>
-    <div id="fakeQr" style="text-align:center;margin:14px 0;"></div>
     <div class="form-row" style="margin-top:10px;">
       <button class="btn btn-primary" style="flex:1;" onclick="printLastReceipt()">Cetak Struk</button>
     </div>

@@ -118,7 +118,7 @@
 
         async function loadMenus() {
             try {
-                const response = await fetch('/qr-menu/data', {
+                const response = await fetch("{{ route('qr-menu.data') }}", {
                     headers: { 'Accept': 'application/json' }
                 });
 

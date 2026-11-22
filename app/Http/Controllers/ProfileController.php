@@ -12,9 +12,9 @@ class ProfileController extends Controller
         $user = $request->user();
 
         $data = $request->validate([
-            // batas max disamakan dengan kolom di database (name 30, username 25)
+            // batas max disamakan dengan kolom di database (nama 30, nama_pengguna 25)
             'name'             => 'required|string|max:30',
-            'username'         => 'required|string|max:25|unique:users,username,' . $user->id_user . ',id_user',
+            'username'         => 'required|string|max:25|unique:pengguna,nama_pengguna,' . $user->id_pengguna . ',id_pengguna',
             'password'         => 'nullable|string|min:6|confirmed',
             'current_password' => 'nullable|string',
         ], [
@@ -25,21 +25,21 @@ class ProfileController extends Controller
 
         // Ganti password: password lama wajib benar
         if (!empty($data['password'])) {
-            if (!Hash::check($data['current_password'] ?? '', $user->password)) {
+            if (!Hash::check($data['current_password'] ?? '', $user->kata_sandi)) {
                 return response()->json([
                     'errors' => ['current_password' => ['Password lama salah.']],
                 ], 422);
             }
-            $user->password = Hash::make($data['password']);
+            $user->kata_sandi = Hash::make($data['password']);
         }
 
-        $user->name = $data['name'];
-        $user->username = $data['username'];
+        $user->nama          = $data['name'];
+        $user->nama_pengguna = $data['username'];
         $user->save();
 
         return response()->json([
-            'name'     => $user->name,
-            'username' => $user->username,
+            'name'     => $user->nama,
+            'username' => $user->nama_pengguna,
         ]);
     }
 }

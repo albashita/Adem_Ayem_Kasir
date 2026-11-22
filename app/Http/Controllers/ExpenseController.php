@@ -16,7 +16,7 @@ class ExpenseController extends Controller
      */
     private function checkAdminAccess(): void
     {
-        if (Auth::user()?->role !== 'admin') {
+        if (Auth::user()?->peran !== 'admin') {
             abort(403, 'Akses ditolak. Fitur Pengeluaran hanya dapat diakses oleh Admin.');
         }
     }
@@ -29,7 +29,7 @@ class ExpenseController extends Controller
         $this->checkAdminAccess();
 
         return view('pengeluaran.index', [
-            'pageKey' => 'pengeluaran',
+            'pageKey'    => 'pengeluaran',
             'categories' => Expense::CATEGORIES,
         ]);
     }
@@ -41,42 +41,42 @@ class ExpenseController extends Controller
     {
         $this->checkAdminAccess();
 
-        $query = Expense::query()->orderByDesc('expense_date')->orderByDesc('id_expense');
+        $query = Expense::query()->orderByDesc('tanggal_pengeluaran')->orderByDesc('id_pengeluaran');
 
         if ($request->filled('from')) {
-            $query->whereDate('expense_date', '>=', $request->input('from'));
+            $query->whereDate('tanggal_pengeluaran', '>=', $request->input('from'));
         }
 
         if ($request->filled('to')) {
-            $query->whereDate('expense_date', '<=', $request->input('to'));
+            $query->whereDate('tanggal_pengeluaran', '<=', $request->input('to'));
         }
 
         if ($request->filled('category')) {
-            $query->where('category', $request->input('category'));
+            $query->where('kategori', $request->input('category'));
         }
 
         if ($request->filled('q')) {
             $search = '%' . trim((string) $request->input('q')) . '%';
             $query->where(function ($q) use ($search) {
-                $q->where('category', 'like', $search)
-                  ->orWhere('description', 'like', $search);
+                $q->where('kategori', 'like', $search)
+                  ->orWhere('deskripsi', 'like', $search);
             });
         }
 
         $expenses = $query->get();
 
-        $totalAmount = (float) $expenses->sum('amount');
+        $totalAmount = (float) $expenses->sum('nominal');
         $totalCount  = $expenses->count();
 
         $data = $expenses->map(function ($item) {
             return [
-                'id'           => $item->id_expense,
-                'expense_date' => Carbon::parse($item->expense_date)->format('Y-m-d'),
-                'formatted_date' => Carbon::parse($item->expense_date)->translatedFormat('d/m/Y'),
-                'category'     => $item->category,
-                'description'  => $item->description ?? '-',
-                'amount'       => (float) $item->amount,
-                'created_at'   => $item->created_at?->toIso8601String(),
+                'id'             => $item->id_pengeluaran,
+                'expense_date'   => Carbon::parse($item->tanggal_pengeluaran)->format('Y-m-d'),
+                'formatted_date' => Carbon::parse($item->tanggal_pengeluaran)->translatedFormat('d/m/Y'),
+                'category'       => $item->kategori,
+                'description'    => $item->deskripsi ?? '-',
+                'amount'         => (float) $item->nominal,
+                'created_at'     => $item->tanggal_dibuat?->toIso8601String(),
             ];
         });
 
@@ -112,11 +112,23 @@ class ExpenseController extends Controller
             'amount.gt'             => 'Jumlah pengeluaran wajib lebih dari 0.',
         ]);
 
-        $expense = Expense::create($validated);
+        $expense = Expense::create([
+            'tanggal_pengeluaran' => $validated['expense_date'],
+            'kategori'            => $validated['category'],
+            'deskripsi'           => $validated['description'] ?? null,
+            'nominal'             => (int) $validated['amount'],
+            'pengguna_id_pengguna' => Auth::id(),
+        ]);
 
         return response()->json([
             'message' => 'Pengeluaran berhasil dicatat.',
-            'data'    => $expense,
+            'data'    => [
+                'id'           => $expense->id_pengeluaran,
+                'expense_date' => Carbon::parse($expense->tanggal_pengeluaran)->format('Y-m-d'),
+                'category'     => $expense->kategori,
+                'description'  => $expense->deskripsi ?? '-',
+                'amount'       => (float) $expense->nominal,
+            ],
         ], 201);
     }
 
@@ -145,11 +157,22 @@ class ExpenseController extends Controller
             'amount.gt'             => 'Jumlah pengeluaran wajib lebih dari 0.',
         ]);
 
-        $expense->update($validated);
+        $expense->update([
+            'tanggal_pengeluaran' => $validated['expense_date'],
+            'kategori'            => $validated['category'],
+            'deskripsi'           => $validated['description'] ?? null,
+            'nominal'             => (int) $validated['amount'],
+        ]);
 
         return response()->json([
             'message' => 'Pengeluaran berhasil diperbarui.',
-            'data'    => $expense,
+            'data'    => [
+                'id'           => $expense->id_pengeluaran,
+                'expense_date' => Carbon::parse($expense->tanggal_pengeluaran)->format('Y-m-d'),
+                'category'     => $expense->kategori,
+                'description'  => $expense->deskripsi ?? '-',
+                'amount'       => (float) $expense->nominal,
+            ],
         ]);
     }
 

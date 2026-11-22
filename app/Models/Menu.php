@@ -2,16 +2,26 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 
 class Menu extends Model
 {
-    protected $table = 'menus';
-
+    protected $table = 'menu';
     protected $primaryKey = 'id_menu';
+
+    const CREATED_AT = 'tanggal_dibuat';
+    const UPDATED_AT = 'tanggal_diperbarui';
 
     protected $fillable = [
         'kode_menu',
+        'nama_menu',
+        'deskripsi',
+        'harga',
+        'gambar',
+        'status_aktif',
+        'kategori_id_kategori',
+        // Compatibility aliases:
         'name',
         'description',
         'price',
@@ -20,7 +30,7 @@ class Menu extends Model
         'categories_id_categorie',
     ];
 
-    protected $appends = ['code'];
+    protected $appends = ['code', 'name', 'price', 'is_active'];
 
     public function getCodeAttribute(): string
     {
@@ -28,16 +38,16 @@ class Menu extends Model
     }
 
     protected $casts = [
-        'price' => 'integer',
-        'is_active' => 'boolean',
+        'harga' => 'integer',
+        'status_aktif' => 'boolean',
     ];
 
     public function category()
     {
         return $this->belongsTo(
             Category::class,
-            'categories_id_categorie',
-            'id_categorie'
+            'kategori_id_kategori',
+            'id_kategori'
         );
     }
 
@@ -45,7 +55,7 @@ class Menu extends Model
     {
         return $this->hasMany(
             MenuIngredient::class,
-            'menus_id_menu',
+            'menu_id_menu',
             'id_menu'
         );
     }
@@ -54,7 +64,7 @@ class Menu extends Model
     {
         return $this->hasMany(
             OrderItem::class,
-            'menus_id_menu',
+            'menu_id_menu',
             'id_menu'
         );
     }
@@ -63,12 +73,61 @@ class Menu extends Model
     {
         return $this->belongsToMany(
             StockItem::class,
-            'menu_ingredients',
-            'menus_id_menu',
-            'stock_items_id_stock_item',
+            'menu_bahan',
+            'menu_id_menu',
+            'stok_barang_id_stok_barang',
             'id_menu',
-            'id_stock_item'
-        )->withPivot(['id_menu_ingredient', 'quantity_required']);
+            'id_stok_barang'
+        )->withPivot(['id_menu_bahan', 'jumlah_dibutuhkan']);
+    }
+
+    // Compatibility accessors & mutators
+    protected function name(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value, $attributes) => $attributes['nama_menu'] ?? null,
+            set: fn ($value) => ['nama_menu' => $value],
+        );
+    }
+
+    protected function description(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value, $attributes) => $attributes['deskripsi'] ?? null,
+            set: fn ($value) => ['deskripsi' => $value],
+        );
+    }
+
+    protected function price(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value, $attributes) => (int) ($attributes['harga'] ?? 0),
+            set: fn ($value) => ['harga' => $value],
+        );
+    }
+
+    protected function image(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value, $attributes) => $attributes['gambar'] ?? null,
+            set: fn ($value) => ['gambar' => $value],
+        );
+    }
+
+    protected function isActive(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value, $attributes) => (bool) ($attributes['status_aktif'] ?? 1),
+            set: fn ($value) => ['status_aktif' => $value ? 1 : 0],
+        );
+    }
+
+    protected function categoriesIdCategorie(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value, $attributes) => $attributes['kategori_id_kategori'] ?? null,
+            set: fn ($value) => ['kategori_id_kategori' => $value],
+        );
     }
 
     /**
@@ -78,12 +137,12 @@ class Menu extends Model
     {
         return $this->ingredients()->with('stockItem')->get()->map(function ($ingredient) use ($portions) {
             return [
-                'stock_item_id' => $ingredient->stock_items_id_stock_item,
-                'stock_item_name' => $ingredient->stockItem?->name,
-                'unit' => $ingredient->stockItem?->unit,
-                'quantity_per_portion' => (float) $ingredient->quantity_required,
+                'stock_item_id' => $ingredient->stok_barang_id_stok_barang,
+                'stock_item_name' => $ingredient->stockItem?->nama_barang,
+                'unit' => $ingredient->stockItem?->satuan,
+                'quantity_per_portion' => (float) $ingredient->jumlah_dibutuhkan,
                 'total_required' => $ingredient->calculateRequiredQuantity($portions),
-                'current_stock' => $ingredient->stockItem?->current_stock,
+                'current_stock' => $ingredient->stockItem?->stok_saat_ini,
             ];
         })->toArray();
     }

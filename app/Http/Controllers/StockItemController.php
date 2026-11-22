@@ -13,12 +13,6 @@ use Illuminate\Validation\Rule;
 
 class StockItemController extends Controller
 {
-    /*
-    |--------------------------------------------------------------------------
-    | Halaman & Data
-    |--------------------------------------------------------------------------
-    */
-
     public function index()
     {
         return view('stok.index', [
@@ -31,97 +25,110 @@ class StockItemController extends Controller
      */
     public function data()
     {
-        $items = StockItem::where('is_active', true)
-            ->orderBy('name')
+        $items = StockItem::where('status_aktif', true)
+            ->orderBy('nama_barang')
             ->get();
 
         return response()->json($items);
     }
 
     /**
-     * JSON: riwayat pergerakan stok dengan filter tanggal opsional.
-     * Query params: from (YYYY-MM-DD), to (YYYY-MM-DD)
+     * JSON: riwayat pergerakan stok.
      */
     public function movements(Request $request)
     {
         $query = StockMovement::with(['stockItem', 'user'])
-            ->orderByDesc('created_at')
+            ->orderByDesc('tanggal_dibuat')
             ->limit(500);
 
         if ($request->filled('from')) {
-            $query->whereDate('created_at', '>=', $request->input('from'));
+            $query->whereDate('tanggal_dibuat', '>=', $request->input('from'));
         }
 
         if ($request->filled('to')) {
-            $query->whereDate('created_at', '<=', $request->input('to'));
+            $query->whereDate('tanggal_dibuat', '<=', $request->input('to'));
         }
 
         $movements = $query->get()->map(fn ($m) => [
-            'id' => $m->id_stock_movements,
-            'date' => $m->created_at?->toIso8601String(),
-            'item_name' => $m->stockItem?->name ?? '-',
-            'unit' => $m->stockItem?->unit ?? '-',
-            'type' => $m->type,
-            'quantity' => $m->quantity,
-            'source_type' => $m->source_type,
-            'description' => $m->description ?? '',
-            'user_name' => $m->user?->name ?? '-',
+            'id'          => $m->id_pergerakan_stok,
+            'date'        => $m->tanggal_dibuat?->toIso8601String(),
+            'item_name'   => $m->stockItem?->nama_barang ?? '-',
+            'unit'        => $m->stockItem?->satuan ?? '-',
+            'type'        => $m->jenis_pergerakan === 'masuk' ? 'in' : 'out',
+            'quantity'    => $m->jumlah,
+            'source_type' => $m->sumber,
+            'description' => $m->deskripsi ?? '',
+            'user_name'   => $m->user?->nama ?? '-',
         ]);
 
         return response()->json($movements);
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | CRUD Bahan Baku
-    |--------------------------------------------------------------------------
-    */
 
     /**
      * Tambah bahan baku baru beserta stok awal (opsional).
      */
     public function store(Request $request)
     {
-        if ($request->has('name')) {
-            $request->merge(['name' => trim((string) $request->input('name'))]);
-        }
+        // Normalisasi input agar mendukung nama kolom database dan alias compatibility
+        $namaBarang   = trim((string) ($request->input('nama_barang') ?: $request->input('name')));
+        $satuan       = $request->input('satuan') ?: $request->input('unit');
+        $stokMinimum  = $request->input('stok_minimum') !== null ? $request->input('stok_minimum') : $request->input('minimum_stock');
+        $stokAwal     = $request->input('stok_saat_ini') !== null ? $request->input('stok_saat_ini') : ($request->input('initial_stock') !== null ? $request->input('initial_stock') : 0);
+        $description  = $request->input('description') ?: $request->input('deskripsi');
+
+        $request->merge([
+            'nama_barang'   => $namaBarang,
+            'name'          => $namaBarang,
+            'satuan'        => $satuan,
+            'unit'          => $satuan,
+            'stok_minimum'  => $stokMinimum,
+            'minimum_stock' => $stokMinimum,
+            'stok_saat_ini' => $stokAwal,
+            'initial_stock' => $stokAwal,
+            'description'   => $description,
+        ]);
 
         $validated = $request->validate([
-            'name' => [
-                'required',
-                'string',
-                'max:35',
-                Rule::unique('stock_items', 'name'),
+            'nama_barang'   => [
+                'required', 'string', 'max:35',
+                Rule::unique('stok_barang', 'nama_barang'),
             ],
-            'unit' => 'required|in:gram,liter,pcs,ekor',
-            'minimum_stock' => 'required|integer|min:0',
-            'initial_stock' => 'required|integer|min:0',
-            'description' => 'nullable|string|max:150',
+            'satuan'        => 'required|in:gram,liter,pcs',
+            'stok_minimum'  => 'required|integer|min:0',
+            'stok_saat_ini' => 'required|integer|min:0',
+            'description'   => 'nullable|string|max:150',
         ], [
-            'name.unique' => 'Nama bahan sudah terdaftar. Silakan gunakan nama bahan lain.',
-            'name.required' => 'Nama bahan wajib diisi.',
-            'name.max' => 'Nama bahan maksimal 35 karakter.',
+            'nama_barang.unique'    => 'Nama bahan sudah terdaftar. Silakan gunakan nama bahan lain.',
+            'nama_barang.required'  => 'Nama bahan wajib diisi.',
+            'nama_barang.max'       => 'Nama bahan maksimal 35 karakter.',
+            'satuan.required'       => 'Satuan wajib dipilih.',
+            'satuan.in'             => 'Satuan harus berupa gram, liter, atau pcs.',
+            'stok_minimum.required' => 'Stok minimum wajib diisi.',
+            'stok_minimum.integer'  => 'Stok minimum harus berupa angka bulat.',
+            'stok_minimum.min'      => 'Stok minimum tidak boleh negatif.',
+            'stok_saat_ini.integer' => 'Stok awal harus berupa angka bulat.',
+            'stok_saat_ini.min'     => 'Stok awal tidak boleh negatif.',
         ]);
 
         try {
             $item = DB::transaction(function () use ($validated) {
                 $item = StockItem::create([
-                    'name' => $validated['name'],
-                    'unit' => $validated['unit'],
-                    'current_stock' => $validated['initial_stock'],
-                    'minimum_stock' => $validated['minimum_stock'],
-                    'description' => $validated['description'] ?? null,
-                    'is_active' => true,
+                    'nama_barang'   => $validated['nama_barang'],
+                    'satuan'        => $validated['satuan'],
+                    'stok_saat_ini' => (int) $validated['stok_saat_ini'],
+                    'stok_minimum'  => (int) $validated['stok_minimum'],
+                    'description'   => $validated['description'] ?? null,
+                    'status_aktif'  => true,
                 ]);
 
-                if ($validated['initial_stock'] > 0) {
+                if ((int) $validated['stok_saat_ini'] > 0) {
                     StockMovement::create([
-                        'type' => 'in',
-                        'quantity' => $validated['initial_stock'],
-                        'source_type' => 'purchase',
-                        'description' => 'Stok awal',
-                        'users_id_user' => Auth::id(),
-                        'stock_items_id_stock_item' => $item->id_stock_item,
+                        'jenis_pergerakan'          => 'masuk',
+                        'jumlah'                    => (int) $validated['stok_saat_ini'],
+                        'sumber'                    => 'purchase',
+                        'deskripsi'                 => 'Stok awal',
+                        'pengguna_id_pengguna'       => Auth::id(),
+                        'stok_barang_id_stok_barang' => $item->id_stok_barang,
                     ]);
                 }
 
@@ -130,14 +137,15 @@ class StockItemController extends Controller
 
             return response()->json([
                 'message' => 'Bahan baku berhasil ditambahkan.',
-                'item' => $item,
+                'item'    => $item,
             ], 201);
         } catch (QueryException $e) {
             if ($e->errorInfo[1] == 1062) {
                 return response()->json([
                     'message' => 'Nama bahan sudah terdaftar. Silakan gunakan nama bahan lain.',
-                    'errors' => [
-                        'name' => ['Nama bahan sudah terdaftar. Silakan gunakan nama bahan lain.'],
+                    'errors'  => [
+                        'nama_barang' => ['Nama bahan sudah terdaftar. Silakan gunakan nama bahan lain.'],
+                        'name'        => ['Nama bahan sudah terdaftar. Silakan gunakan nama bahan lain.'],
                     ],
                 ], 422);
             }
@@ -146,44 +154,63 @@ class StockItemController extends Controller
     }
 
     /**
-     * Perbarui data bahan baku (nama, satuan, stok minimum, deskripsi).
-     * Kuantitas stok tidak diubah di sini; gunakan stock-in / stock-out.
+     * Perbarui data bahan baku.
      */
     public function update(Request $request, StockItem $stockItem)
     {
-        if ($request->has('name')) {
-            $request->merge(['name' => trim((string) $request->input('name'))]);
-        }
+        $namaBarang  = trim((string) ($request->input('nama_barang') ?: $request->input('name')));
+        $satuan      = $request->input('satuan') ?: $request->input('unit');
+        $stokMinimum = $request->input('stok_minimum') !== null ? $request->input('stok_minimum') : $request->input('minimum_stock');
+        $description = $request->input('description') ?: $request->input('deskripsi');
+
+        $request->merge([
+            'nama_barang'   => $namaBarang,
+            'name'          => $namaBarang,
+            'satuan'        => $satuan,
+            'unit'          => $satuan,
+            'stok_minimum'  => $stokMinimum,
+            'minimum_stock' => $stokMinimum,
+            'description'   => $description,
+        ]);
 
         $validated = $request->validate([
-            'name' => [
-                'required',
-                'string',
-                'max:35',
-                Rule::unique('stock_items', 'name')->ignore($stockItem->id_stock_item, 'id_stock_item'),
+            'nama_barang'  => [
+                'required', 'string', 'max:35',
+                Rule::unique('stok_barang', 'nama_barang')->ignore($stockItem->id_stok_barang, 'id_stok_barang'),
             ],
-            'unit' => 'required|in:gram,liter,pcs,ekor',
-            'minimum_stock' => 'required|integer|min:0',
-            'description' => 'nullable|string|max:150',
+            'satuan'       => 'required|in:gram,liter,pcs',
+            'stok_minimum' => 'required|integer|min:0',
+            'description'  => 'nullable|string|max:150',
         ], [
-            'name.unique' => 'Nama bahan sudah terdaftar. Silakan gunakan nama bahan lain.',
-            'name.required' => 'Nama bahan wajib diisi.',
-            'name.max' => 'Nama bahan maksimal 35 karakter.',
+            'nama_barang.unique'    => 'Nama bahan sudah terdaftar. Silakan gunakan nama bahan lain.',
+            'nama_barang.required'  => 'Nama bahan wajib diisi.',
+            'nama_barang.max'       => 'Nama bahan maksimal 35 karakter.',
+            'satuan.required'       => 'Satuan wajib dipilih.',
+            'satuan.in'             => 'Satuan harus berupa gram, liter, atau pcs.',
+            'stok_minimum.required' => 'Stok minimum wajib diisi.',
+            'stok_minimum.integer'  => 'Stok minimum harus berupa angka bulat.',
+            'stok_minimum.min'      => 'Stok minimum tidak boleh negatif.',
         ]);
 
         try {
-            $stockItem->update($validated);
+            $stockItem->update([
+                'nama_barang'  => $validated['nama_barang'],
+                'satuan'       => $validated['satuan'],
+                'stok_minimum' => (int) $validated['stok_minimum'],
+                'description'  => $validated['description'] ?? null,
+            ]);
 
             return response()->json([
                 'message' => 'Bahan baku berhasil diperbarui.',
-                'item' => $stockItem->fresh(),
+                'item'    => $stockItem->fresh(),
             ]);
         } catch (QueryException $e) {
             if ($e->errorInfo[1] == 1062) {
                 return response()->json([
                     'message' => 'Nama bahan sudah terdaftar. Silakan gunakan nama bahan lain.',
-                    'errors' => [
-                        'name' => ['Nama bahan sudah terdaftar. Silakan gunakan nama bahan lain.'],
+                    'errors'  => [
+                        'nama_barang' => ['Nama bahan sudah terdaftar. Silakan gunakan nama bahan lain.'],
+                        'name'        => ['Nama bahan sudah terdaftar. Silakan gunakan nama bahan lain.'],
                     ],
                 ], 422);
             }
@@ -192,7 +219,7 @@ class StockItemController extends Controller
     }
 
     /**
-     * Ubah status aktif/nonaktif bahan baku (via Switch toggle).
+     * Ubah status aktif/nonaktif bahan baku.
      */
     public function toggleStatus(Request $request, StockItem $stockItem)
     {
@@ -202,110 +229,87 @@ class StockItemController extends Controller
 
         $newStatus = array_key_exists('is_active', $validated)
             ? (bool) $validated['is_active']
-            : ! $stockItem->is_active;
+            : ! $stockItem->status_aktif;
 
-        $stockItem->update(['is_active' => $newStatus]);
+        $stockItem->update(['status_aktif' => $newStatus]);
 
         return response()->json([
-            'message' => $newStatus ? 'Bahan baku berhasil diaktifkan.' : 'Bahan baku berhasil dinonaktifkan.',
-            'is_active' => (bool) $stockItem->is_active,
-            'item' => $stockItem->fresh(),
+            'message'   => $newStatus ? 'Bahan baku berhasil diaktifkan.' : 'Bahan baku berhasil dinonaktifkan.',
+            'is_active' => (bool) $stockItem->status_aktif,
+            'item'      => $stockItem->fresh(),
         ]);
     }
 
     /**
      * Hapus bahan baku.
-     *
-     * Aturan:
-     * - Bahan yang belum memiliki relasi apapun dapat dihapus secara permanen (hard delete).
-     * - Bahan yang memiliki riwayat pergerakan stok (stock_movements) atau relasi resep (menu_ingredients)
-     *   tidak boleh dihapus secara permanen agar relasi dan integritas data historis tidak rusak.
-     * - Sebagai gantinya, bahan diarsipkan (soft delete via is_active = false) sehingga:
-     *   1. Bahan tidak muncul kembali pada daftar bahan aktif.
-     *   2. Riwayat pergerakan stok (stock_movements) tetap tersimpan utuh dan dapat ditampilkan.
-     *   3. Foreign key database (RESTRICT) tidak terlanggar.
      */
     public function destroy(StockItem $stockItem): JsonResponse
     {
         $hasMovements = $stockItem->movements()->exists();
-        $hasRecipe = $stockItem->menuIngredients()->exists();
+        $hasRecipe    = $stockItem->menuIngredients()->exists();
 
-        // Jika bahan memiliki riwayat pergerakan stok atau relasi resep, gunakan mekanisme arsip (is_active = false)
         if ($hasMovements || $hasRecipe) {
-            $stockItem->update(['is_active' => false]);
+            $stockItem->update(['status_aktif' => false]);
 
             $reasons = [];
-            if ($hasMovements) {
-                $reasons[] = 'riwayat pergerakan stok';
-            }
-            if ($hasRecipe) {
-                $reasons[] = 'resep menu';
-            }
+            if ($hasMovements) $reasons[] = 'riwayat pergerakan stok';
+            if ($hasRecipe)    $reasons[] = 'resep menu';
             $reasonText = implode(' dan ', $reasons);
 
             return response()->json([
-                'status' => 'archived',
-                'message' => "Bahan \"{$stockItem->name}\" berhasil dihapus dari daftar bahan aktif dan diarsipkan (karena memiliki {$reasonText} yang tetap tersimpan).",
+                'status'  => 'archived',
+                'message' => "Bahan \"{$stockItem->nama_barang}\" berhasil dihapus dari daftar bahan aktif dan diarsipkan (karena memiliki {$reasonText} yang tetap tersimpan).",
             ]);
         }
 
-        // Jika bahan belum memiliki relasi apapun, dapat dihapus permanen
         $stockItem->delete();
 
         return response()->json([
-            'status' => 'deleted',
-            'message' => "Bahan \"{$stockItem->name}\" berhasil dihapus secara permanen.",
+            'status'  => 'deleted',
+            'message' => "Bahan \"{$stockItem->nama_barang}\" berhasil dihapus secara permanen.",
         ]);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Pergerakan Stok
-    |--------------------------------------------------------------------------
-    */
-
     /**
      * Tambah stok masuk.
-     * Body: quantity (int, min:1), source_type (purchase|harvest|gift|other), description (opsional)
      */
     public function stockIn(Request $request, StockItem $stockItem)
     {
         $validated = $request->validate([
-            'quantity' => 'required|integer|min:1',
+            'quantity'    => 'required|integer|min:1',
             'source_type' => 'required|in:purchase,harvest,gift,other',
             'description' => 'nullable|string|max:150',
         ]);
 
         DB::transaction(function () use ($validated, $stockItem) {
-            $stockItem->increment('current_stock', $validated['quantity']);
+            $stockItem->increment('stok_saat_ini', $validated['quantity']);
 
             StockMovement::create([
-                'type' => 'in',
-                'quantity' => $validated['quantity'],
-                'source_type' => $validated['source_type'],
-                'description' => $validated['description'] ?? null,
-                'users_id_user' => Auth::id(),
-                'stock_items_id_stock_item' => $stockItem->id_stock_item,
+                'jenis_pergerakan'          => 'masuk',
+                'jumlah'                    => $validated['quantity'],
+                'sumber'                    => $validated['source_type'],
+                'deskripsi'                 => $validated['description'] ?? null,
+                'pengguna_id_pengguna'       => Auth::id(),
+                'stok_barang_id_stok_barang' => $stockItem->id_stok_barang,
             ]);
         });
 
+        $fresh = $stockItem->fresh();
         return response()->json([
-            'message' => 'Stok berhasil ditambahkan.',
-            'current_stock' => $stockItem->fresh()->current_stock,
+            'message'       => 'Stok berhasil ditambahkan.',
+            'current_stock' => $fresh->stok_saat_ini,
+            'stok_saat_ini' => $fresh->stok_saat_ini,
         ]);
     }
 
     /**
-     * Kurangi stok (terpakai/terjual, busuk/rusak, kadaluarsa, hilang, lainnya).
-     * Body: quantity (int, min:1),
-     *       source_type (used|spoiled|expired|lost|other),
-     *       description (opsional, wajib jika source_type = other)
+     * Kurangi stok (pengeluaran manual).
      */
     public function stockOut(Request $request, StockItem $stockItem)
     {
         $validated = $request->validate([
-            'quantity' => 'required|integer|min:1',
-            'source_type' => 'required|in:used,spoiled,expired,lost,other',
+            'quantity'    => 'required|integer|min:1',
+            'source_type' => 'required|in:used,spoiled,expired,lost,other,purchase,harvest,gift',
             'description' => 'nullable|string|max:150|required_if:source_type,other',
         ], [
             'description.required_if' => 'Keterangan wajib diisi untuk alasan "Lainnya".',
@@ -313,33 +317,52 @@ class StockItemController extends Controller
 
         try {
             DB::transaction(function () use ($validated, $stockItem) {
-                // Kunci baris agar dua pengurangan bersamaan tidak membuat stok minus
-                $item = StockItem::whereKey($stockItem->id_stock_item)->lockForUpdate()->first();
+                $item = StockItem::whereKey($stockItem->id_stok_barang)->lockForUpdate()->first();
 
-                if ($item->current_stock < $validated['quantity']) {
+                if ($item->stok_saat_ini < $validated['quantity']) {
                     throw new \RuntimeException(
-                        'Stok tidak mencukupi. Stok saat ini: '.$item->current_stock.' '.$item->unit.'.'
+                        'Stok tidak mencukupi. Stok saat ini: ' . $item->stok_saat_ini . ' ' . $item->satuan . '.'
                     );
                 }
 
-                $item->decrement('current_stock', $validated['quantity']);
+                $item->decrement('stok_saat_ini', $validated['quantity']);
+
+                // Sesuai schema tabel pergerakan_stok: sumber ENUM('purchase', 'harvest', 'gift', 'other')
+                $sourceType = in_array($validated['source_type'], ['purchase', 'harvest', 'gift', 'other'])
+                    ? $validated['source_type']
+                    : 'other';
+
+                $reasonLabels = [
+                    'used'    => 'Terpakai/terjual',
+                    'spoiled' => 'Busuk/rusak',
+                    'expired' => 'Kadaluarsa',
+                    'lost'    => 'Hilang',
+                ];
+
+                $reasonText = $reasonLabels[$validated['source_type']] ?? null;
+                $deskripsi  = $validated['description'] ?? null;
+                if ($reasonText) {
+                    $deskripsi = $deskripsi ? "{$reasonText}: {$deskripsi}" : $reasonText;
+                }
 
                 StockMovement::create([
-                    'type' => 'out',
-                    'quantity' => $validated['quantity'],
-                    'source_type' => $validated['source_type'],
-                    'description' => $validated['description'] ?? null,
-                    'users_id_user' => Auth::id(),
-                    'stock_items_id_stock_item' => $item->id_stock_item,
+                    'jenis_pergerakan'          => 'keluar',
+                    'jumlah'                    => $validated['quantity'],
+                    'sumber'                    => $sourceType,
+                    'deskripsi'                 => $deskripsi,
+                    'pengguna_id_pengguna'       => Auth::id(),
+                    'stok_barang_id_stok_barang' => $item->id_stok_barang,
                 ]);
             });
         } catch (\RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
+        $fresh = $stockItem->fresh();
         return response()->json([
-            'message' => 'Stok berhasil dikurangi.',
-            'current_stock' => $stockItem->fresh()->current_stock,
+            'message'       => 'Stok berhasil dikurangi.',
+            'current_stock' => $fresh->stok_saat_ini,
+            'stok_saat_ini' => $fresh->stok_saat_ini,
         ]);
     }
 }

@@ -101,16 +101,16 @@ function openMenuModal(id = null) {
     }
 
     document.getElementById('mCode').value = menu.kode_menu || menu.code || ('MENU-' + String(menu.id_menu).padStart(3, '0'));
-    document.getElementById('mName').value = menu.name || '';
-    document.getElementById('mCat').value = String(menu.categories_id_categorie ?? '');
-    document.getElementById('mPrice').value = menu.price ?? '';
+    document.getElementById('mName').value = menu.nama_menu || menu.name || '';
+    document.getElementById('mCat').value = String(getMenuCategoryId(menu) ?? '');
+    document.getElementById('mPrice').value = menu.harga ?? menu.price ?? '';
 
     const description = document.getElementById('mDescription');
     if (description) {
-      description.value = menu.description || '';
+      description.value = menu.deskripsi || menu.description || '';
     }
 
-    menuEmoji = menu.image || '🍽️';
+    menuEmoji = menu.gambar || menu.image || '🍽️';
     buildEmojiPick();
   }
 }
@@ -126,6 +126,35 @@ function closeMenuModal() {
 // ID kategori Makanan sesuai database (id_categorie = 1)
 const CATEGORY_ID_MAKANAN = 1;
 
+// Helper untuk mengambil ID kategori dari objek menu secara konsisten (DB / Eloquent / camelCase)
+function getMenuCategoryId(menu) {
+  if (!menu) return null;
+  return menu.categories_id_categorie ??
+         menu.kategori_id_kategori ??
+         menu.category?.id_categorie ??
+         menu.category?.id_kategori ??
+         (menu.category && typeof menu.category === 'object' ? (menu.category.id || null) : null);
+}
+
+// Helper untuk mengambil nama kategori secara konsisten
+function getMenuCategoryName(menu) {
+  if (!menu) return '';
+  return menu.category?.nama || menu.category?.name || '';
+}
+
+function initCategoryFilterListeners() {
+  const select = document.getElementById('filterCategory');
+  if (select && !select.dataset.listenerBound) {
+    select.addEventListener('change', filterMenuByCategory);
+    select.dataset.listenerBound = 'true';
+  }
+  const searchInput = document.getElementById('menuSearch') || document.getElementById('searchMenu');
+  if (searchInput && !searchInput.dataset.listenerBound) {
+    searchInput.addEventListener('input', renderFilteredMenu);
+    searchInput.dataset.listenerBound = 'true';
+  }
+}
+
 function populateCategoryFilterOptions() {
   const select = document.getElementById('filterCategory');
   if (!select) return;
@@ -136,8 +165,8 @@ function populateCategoryFilterOptions() {
   // Fallback sinkronisasi kategori dinamis dari dbMenus
   const categoriesMap = new Map();
   dbMenus.forEach(menu => {
-    const catId = menu.categories_id_categorie ?? menu.category?.id_categorie;
-    const catName = menu.category?.name || `Kategori ${catId}`;
+    const catId = getMenuCategoryId(menu);
+    const catName = getMenuCategoryName(menu) || `Kategori ${catId}`;
     if (catId) {
       categoriesMap.set(Number(catId), catName);
     }
@@ -178,23 +207,29 @@ function renderFilteredMenu() {
   const searchInput = document.getElementById('menuSearch') || document.getElementById('searchMenu');
   const keyword = searchInput ? searchInput.value.trim().toLowerCase() : '';
 
-  // 3 & 4 & 5. Filter berdasarkan id_categorie dan pencarian jika tersedia
+  // Filter berdasarkan id_categorie / kategori dan pencarian jika tersedia
   const filtered = dbMenus.filter(menu => {
-    // Gunakan id_categorie sebagai dasar pencocokan filter, bukan nama kategori
-    const menuCatId = menu.categories_id_categorie ?? menu.category?.id_categorie;
-    const matchesCategory = !selectedCat || String(menuCatId) === String(selectedCat);
+    const menuCatId = getMenuCategoryId(menu);
+    const menuCatName = getMenuCategoryName(menu).toLowerCase();
+    const selectedCatVal = selectedCat.toLowerCase();
+
+    // Cocokkan filter berdasarkan ID kategori atau nama kategori
+    const matchesCategory = !selectedCat ||
+      String(menuCatId) === selectedCat ||
+      menuCatName === selectedCatVal;
 
     const matchesSearch = !keyword || (
       (menu.name && menu.name.toLowerCase().includes(keyword)) ||
+      (menu.nama_menu && menu.nama_menu.toLowerCase().includes(keyword)) ||
       (menu.kode_menu && menu.kode_menu.toLowerCase().includes(keyword)) ||
       (menu.code && menu.code.toLowerCase().includes(keyword)) ||
-      (menu.category?.name && menu.category.name.toLowerCase().includes(keyword))
+      (menuCatName && menuCatName.includes(keyword))
     );
 
     return matchesCategory && matchesSearch;
   });
 
-  // 7. Jika hasil filter kosong, tampilkan pesan bahwa tidak ada menu pada kategori tersebut
+  // Jika hasil filter kosong, tampilkan pesan bahwa tidak ada menu pada kategori tersebut
   if (!filtered.length) {
     const emptyMessage = selectedCat
       ? 'Tidak ada menu pada kategori tersebut.'
@@ -208,14 +243,14 @@ function renderFilteredMenu() {
     const imageHTML = imageUrl
       ? `<img
           src="${escapeMenuHTML(imageUrl)}"
-          alt="${escapeMenuHTML(menu.name)}"
+          alt="${escapeMenuHTML(menu.name || menu.nama_menu || 'Menu')}"
           onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';"
         >
         <span style="display:none;font-size:22px;">🍽️</span>`
       : '<span style="font-size:22px;">🍽️</span>';
 
     // Tombol Atur Resep hanya untuk kategori Makanan (id_categorie = 1)
-    const menuCatId = Number(menu.categories_id_categorie ?? menu.category?.id_categorie);
+    const menuCatId = Number(getMenuCategoryId(menu));
     const isMakanan = menuCatId === CATEGORY_ID_MAKANAN;
 
     return `
@@ -224,13 +259,13 @@ function renderFilteredMenu() {
         <td class="col-kode" style="font-family: inherit; font-size: 13.5px; font-weight: 500; letter-spacing: normal;">
           ${escapeMenuHTML(menu.kode_menu || menu.code || ('MENU-' + String(menu.id_menu).padStart(3, '0')))}
         </td>
-        <td class="col-nama">${escapeMenuHTML(menu.name)}</td>
+        <td class="col-nama">${escapeMenuHTML(menu.name || menu.nama_menu || '')}</td>
         <td class="col-kategori">
           <span class="tag tag-menu">
-            ${escapeMenuHTML(menu.category?.name || '-')}
+            ${escapeMenuHTML(getMenuCategoryName(menu) || '-')}
           </span>
         </td>
-        <td class="col-harga">${rupiah(menu.price)}</td>
+        <td class="col-harga">${rupiah(menu.price ?? menu.harga ?? 0)}</td>
         <td class="col-aksi">
           <div class="row-actions">
             ${(isOwner && isMakanan) ? `
@@ -261,6 +296,8 @@ async function renderMenuAdmin() {
   const body = document.getElementById('menuBody');
   if (!body || !document.getElementById('menuPage')) return;
 
+  initCategoryFilterListeners();
+
   body.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:#64748b;">Memuat data menu...</td></tr>';
 
   try {
@@ -287,10 +324,18 @@ async function renderMenuAdmin() {
   }
 }
 
-// Global binding untuk inline handler HTML
+// Global binding untuk inline handler HTML & listeners
+window.getMenuCategoryId = getMenuCategoryId;
+window.getMenuCategoryName = getMenuCategoryName;
 window.filterMenuByCategory = filterMenuByCategory;
 window.renderFilteredMenu = renderFilteredMenu;
 window.renderMenuAdmin = renderMenuAdmin;
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initCategoryFilterListeners);
+} else {
+  initCategoryFilterListeners();
+}
 
 async function saveMenu(event) {
   if (event) event.preventDefault();

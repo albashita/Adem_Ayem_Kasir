@@ -117,7 +117,7 @@ function openReceiptModal(t) {
     bodyEl.innerHTML = `
       <div style="text-align:center"><b>ADEM AYEM</b><br><span style="font-size:11px;color:var(--muted)">Jl. Contoh No. 1, Kotamu</span></div>
       <hr>${receiptRowsHTML(t)}<hr>
-      <div style="text-align:center;font-size:11.5px;">Terima kasih atas kunjungan Anda<br>Simpan struk ini sebagai bukti</div>`;
+      <div style="text-align:center;font-size:11.5px;">Terima kasih atas kunjungan Anda<br>Simpan struk ini sebagai bukti<br>Harga di atas sudah termasuk PPN</div>`;
   }
 
   const qrEl = document.getElementById('fakeQr');
@@ -158,7 +158,7 @@ function printLastReceipt() {
       <div class="receipt">
         <div class="center"><b>ADEM AYEM</b><br><span style="font-size:10.5px;">Jl. Contoh No. 1, Kotamu</span></div>
         <hr>${receiptRowsHTML(lastTrx)}<hr>
-        <div class="center" style="margin-bottom:8px;">Terima kasih atas kunjungan Anda<br>Simpan struk ini sebagai bukti</div>
+        <div class="center" style="margin-bottom:8px;">Terima kasih atas kunjungan Anda<br>Simpan struk ini sebagai bukti<br>Harga di atas sudah termasuk PPN</div>
         <div class="center">${buildReceiptQr(lastTrx)}</div>
         <div class="center" style="font-size:10.5px;margin-top:4px;">scan untuk struk digital</div>
       </div>`;

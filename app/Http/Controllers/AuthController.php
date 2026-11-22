@@ -14,15 +14,22 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
-        $credentials = $request->validate([
+        $request->validate([
             'username' => ['required', 'string'],
             'password' => ['required', 'string'],
         ]);
 
-        if (Auth::attempt($credentials + ['is_active' => 1])) {
+        // Auth menggunakan kolom aktual: nama_pengguna, kata_sandi, status_aktif
+        $credentials = [
+            'nama_pengguna' => $request->input('username'),
+            'password'      => $request->input('password'),
+            'status_aktif'  => 1,
+        ];
+
+        if (Auth::attempt($credentials)) {
             $request->session()->regenerate();
 
-            return redirect($this->homeByRole(Auth::user()->role));
+            return redirect($this->homeByRole(Auth::user()->peran));
         }
 
         return back()

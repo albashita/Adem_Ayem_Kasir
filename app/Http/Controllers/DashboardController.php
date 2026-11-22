@@ -18,7 +18,7 @@ class DashboardController extends Controller
 
     public function index()
     {
-        $isAdmin = auth()->user()->role === 'admin';
+        $isAdmin = auth()->user()->peran === 'admin';
         $today = Carbon::today();
 
         $periods = [
@@ -40,7 +40,7 @@ class DashboardController extends Controller
             'stats'      => $stats,
             'chart'      => $this->chart7Days(),
             'lowStock'   => $this->lowStock(),
-            'stockCount' => StockItem::where('is_active', true)->count(),
+            'stockCount' => StockItem::where('status_aktif', true)->count(),
             'feed'       => $isAdmin ? $this->movements(8) : $this->activity(),
         ]);
     }
@@ -54,13 +54,14 @@ class DashboardController extends Controller
         $income  = $this->income($s, $e);
         $expense = $this->expense($s, $e);
 
-        $pending = Order::where('status', 'pending')->whereBetween('order_date', [$s, $e]);
+        // Status 'ditunda' di tabel baru = pending di lama
+        $pending = Order::where('status', 'ditunda')->whereBetween('tanggal_pesanan', [$s, $e]);
 
         return [
             'income'       => $income,
             'expense'      => $expense,
             'net'          => $income - $expense,
-            'trx'          => Order::where('status', 'completed')->whereBetween('order_date', [$s, $e])->count(),
+            'trx'          => Order::where('status', 'selesai')->whereBetween('tanggal_pesanan', [$s, $e])->count(),
             'pending'      => (clone $pending)->count(),
             'pendingTotal' => (float) (clone $pending)->sum('total'),
             'prevIncome'   => $this->income($ps, $pe),
@@ -72,9 +73,9 @@ class DashboardController extends Controller
 
     private function paymentMethods(Carbon $s, Carbon $e): array
     {
-        $rows = DB::table('payments')
-            ->whereBetween('paid_at', [$s, $e])
-            ->selectRaw('LOWER(payment_method) as m, COUNT(*) as c, SUM(amount) as t')
+        $rows = DB::table('pembayaran')
+            ->whereBetween('tanggal_pembayaran', [$s, $e])
+            ->selectRaw('LOWER(metode_pembayaran) as m, COUNT(*) as c, SUM(nominal) as t')
             ->groupBy('m')
             ->get()
             ->keyBy('m');
@@ -88,7 +89,6 @@ class DashboardController extends Controller
             ];
         }
 
-        // metode lain yang tidak dikenal tetap ditampilkan
         foreach ($rows as $key => $row) {
             if (! isset(self::METHOD_LABELS[$key])) {
                 $result[] = ['label' => ucfirst($key), 'count' => (int) $row->c, 'total' => (float) $row->t];
@@ -100,13 +100,13 @@ class DashboardController extends Controller
 
     private function bestSellers(Carbon $s, Carbon $e): array
     {
-        return DB::table('order_items')
-            ->join('orders', 'orders.id_order', '=', 'order_items.orders_id_order')
-            ->join('menus', 'menus.id_menu', '=', 'order_items.menus_id_menu')
-            ->where('orders.status', 'completed')
-            ->whereBetween('orders.order_date', [$s, $e])
-            ->selectRaw('menus.name, SUM(order_items.quantity) as qty')
-            ->groupBy('menus.id_menu', 'menus.name')
+        return DB::table('barang_pesanan')
+            ->join('pesanan', 'pesanan.id_pesanan', '=', 'barang_pesanan.pesanan_id_pesanan')
+            ->join('menu', 'menu.id_menu', '=', 'barang_pesanan.menu_id_menu')
+            ->where('pesanan.status', 'selesai')
+            ->whereBetween('pesanan.tanggal_pesanan', [$s, $e])
+            ->selectRaw('menu.nama_menu as name, SUM(barang_pesanan.jumlah) as qty')
+            ->groupBy('menu.id_menu', 'menu.nama_menu')
             ->orderByDesc('qty')
             ->limit(5)
             ->get()
@@ -123,11 +123,11 @@ class DashboardController extends Controller
             'at'    => $m['at'],
         ]);
 
-        $expenses = Expense::orderByDesc('created_at')->limit(3)->get()->map(fn ($x) => [
-            'title' => 'Pengeluaran Rp ' . number_format($x->amount, 0, ',', '.'),
-            'sub'   => trim($x->category . ($x->description ? ' · ' . $x->description : '')),
-            'time'  => Carbon::parse($x->created_at)->locale('id')->diffForHumans(),
-            'at'    => Carbon::parse($x->created_at)->toIso8601String(),
+        $expenses = Expense::orderByDesc('tanggal_dibuat')->limit(3)->get()->map(fn ($x) => [
+            'title' => 'Pengeluaran Rp ' . number_format($x->nominal, 0, ',', '.'),
+            'sub'   => trim($x->kategori . ($x->deskripsi ? ' · ' . $x->deskripsi : '')),
+            'time'  => Carbon::parse($x->tanggal_dibuat)->locale('id')->diffForHumans(),
+            'at'    => Carbon::parse($x->tanggal_dibuat)->toIso8601String(),
         ]);
 
         return $moves->concat($expenses)->sortByDesc('at')->take(6)->values()->all();
@@ -137,22 +137,22 @@ class DashboardController extends Controller
 
     private function adminPeriod(Carbon $s, Carbon $e): array
     {
-        $mv = DB::table('stock_movements')->whereBetween('created_at', [$s, $e]);
-        $buy = Expense::where('category', 'Bahan Baku')
-            ->whereBetween('expense_date', [$s->toDateString(), $e->toDateString()]);
+        $mv = DB::table('pergerakan_stok')->whereBetween('tanggal_dibuat', [$s, $e]);
+        $buy = Expense::where('kategori', 'Bahan Baku')
+            ->whereBetween('tanggal_pengeluaran', [$s->toDateString(), $e->toDateString()]);
 
-        $byCategory = Expense::whereBetween('expense_date', [$s->toDateString(), $e->toDateString()])
-            ->selectRaw('category, SUM(amount) as t')
-            ->groupBy('category')
+        $byCategory = Expense::whereBetween('tanggal_pengeluaran', [$s->toDateString(), $e->toDateString()])
+            ->selectRaw('kategori, SUM(nominal) as t')
+            ->groupBy('kategori')
             ->orderByDesc('t')
             ->get()
-            ->map(fn ($r) => ['label' => $r->category ?: 'Lainnya', 'total' => (float) $r->t])
+            ->map(fn ($r) => ['label' => $r->kategori ?: 'Lainnya', 'total' => (float) $r->t])
             ->all();
 
         return [
-            'masuk'      => (clone $mv)->where('type', 'in')->count(),
-            'keluar'     => (clone $mv)->where('type', 'out')->count(),
-            'buyTotal'   => (float) (clone $buy)->sum('amount'),
+            'masuk'      => (clone $mv)->where('jenis_pergerakan', 'masuk')->count(),
+            'keluar'     => (clone $mv)->where('jenis_pergerakan', 'keluar')->count(),
+            'buyTotal'   => (float) (clone $buy)->sum('nominal'),
             'buyCount'   => (clone $buy)->count(),
             'spend'      => $this->expense($s, $e),
             'byCategory' => $byCategory,
@@ -161,19 +161,19 @@ class DashboardController extends Controller
 
     private function movements(int $limit): array
     {
-        return DB::table('stock_movements as m')
-            ->join('stock_items as s', 's.id_stock_item', '=', 'm.stock_items_id_stock_item')
-            ->orderByDesc('m.created_at')
+        return DB::table('pergerakan_stok as m')
+            ->join('stok_barang as s', 's.id_stok_barang', '=', 'm.stok_barang_id_stok_barang')
+            ->orderByDesc('m.tanggal_dibuat')
             ->limit($limit)
-            ->get(['m.type', 'm.quantity', 'm.source_type', 'm.description', 'm.created_at', 's.name', 's.unit'])
+            ->get(['m.jenis_pergerakan', 'm.jumlah', 'm.sumber', 'm.deskripsi', 'm.tanggal_dibuat', 's.nama_barang', 's.satuan'])
             ->map(fn ($r) => [
-                'type' => $r->type,
-                'name' => $r->name,
-                'qty'  => (float) $r->quantity,
-                'unit' => $r->unit,
-                'desc' => $r->description ?: ucfirst($r->source_type),
-                'time' => Carbon::parse($r->created_at)->locale('id')->diffForHumans(),
-                'at'   => Carbon::parse($r->created_at)->toIso8601String(),
+                'type' => $r->jenis_pergerakan === 'masuk' ? 'in' : 'out',
+                'name' => $r->nama_barang,
+                'qty'  => (float) $r->jumlah,
+                'unit' => $r->satuan,
+                'desc' => $r->deskripsi ?: ucfirst($r->sumber),
+                'time' => Carbon::parse($r->tanggal_dibuat)->locale('id')->diffForHumans(),
+                'at'   => Carbon::parse($r->tanggal_dibuat)->toIso8601String(),
             ])
             ->all();
     }
@@ -182,15 +182,15 @@ class DashboardController extends Controller
 
     private function lowStock(): array
     {
-        return StockItem::where('is_active', true)
-            ->whereColumn('current_stock', '<=', 'minimum_stock')
-            ->orderBy('current_stock')
+        return StockItem::where('status_aktif', true)
+            ->whereColumn('stok_saat_ini', '<=', 'stok_minimum')
+            ->orderBy('stok_saat_ini')
             ->get()
             ->map(fn ($i) => [
-                'name' => $i->name,
-                'unit' => $i->unit,
-                'cur'  => (float) $i->current_stock,
-                'min'  => (float) $i->minimum_stock,
+                'name' => $i->nama_barang,
+                'unit' => $i->satuan,
+                'cur'  => (float) $i->stok_saat_ini,
+                'min'  => (float) $i->stok_minimum,
             ])
             ->all();
     }
@@ -212,12 +212,12 @@ class DashboardController extends Controller
 
     private function income(Carbon $s, Carbon $e): float
     {
-        return (float) Order::where('status', 'completed')->whereBetween('order_date', [$s, $e])->sum('total');
+        return (float) Order::where('status', 'selesai')->whereBetween('tanggal_pesanan', [$s, $e])->sum('total');
     }
 
     private function expense(Carbon $s, Carbon $e): float
     {
-        return (float) Expense::whereBetween('expense_date', [$s->toDateString(), $e->toDateString()])->sum('amount');
+        return (float) Expense::whereBetween('tanggal_pengeluaran', [$s->toDateString(), $e->toDateString()])->sum('nominal');
     }
 
     private function previousRange(Carbon $s, Carbon $e): array

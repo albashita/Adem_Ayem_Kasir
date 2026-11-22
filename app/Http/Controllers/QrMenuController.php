@@ -16,21 +16,21 @@ class QrMenuController extends Controller
     public function data(): JsonResponse
     {
         $menus = Menu::with('category')
-            ->where('is_active', 1)
-            ->orderBy('name')
+            ->where('status_aktif', 1)
+            ->orderBy('nama_menu')
             ->get()
             ->map(function ($menu) {
                 return [
                     'id_menu' => $menu->id_menu,
-                    'name' => $menu->name,
-                    'description' => $menu->description,
-                    'price' => $menu->price,
-                    'image_url' => $menu->image
-                        ? asset('storage/' . $menu->image)
+                    'name' => $menu->nama_menu ?? $menu->name,
+                    'description' => $menu->deskripsi,
+                    'price' => $menu->harga,
+                    'image_url' => $menu->gambar
+                        ? asset('storage/' . $menu->gambar)
                         : null,
                     'category' => $menu->category
                         ? [
-                            'name' => $menu->category->name,
+                            'name' => $menu->category->nama ?? $menu->category->name,
                         ]
                         : null,
                 ];

@@ -18,28 +18,26 @@ class OrderController extends Controller
     private const TAX_RATE = 0;
 
     /**
-     * Simpan pesanan baru dari kasir dengan status pending.
-     * Termasuk validasi ketersediaan stok bahan baku di awal.
+     * Simpan pesanan baru dari kasir dengan status ditunda.
      */
     public function store(Request $request)
     {
         $data = $request->validate([
             'customer_name' => 'nullable|string|max:30',
-            'service_type' => 'required|in:dine-in,takeaway',
-            'discount' => 'nullable|integer|min:0',
-            'items' => 'required|array|min:1',
-            'items.*.menu_id' => 'required|integer|exists:menus,id_menu',
-            'items.*.qty' => 'required|integer|min:1|max:99',
+            'service_type'  => 'required|in:dine-in,takeaway',
+            'discount'      => 'nullable|integer|min:0',
+            'items'         => 'required|array|min:1',
+            'items.*.menu_id' => 'required|integer|exists:menu,id_menu',
+            'items.*.qty'   => 'required|integer|min:1|max:99',
         ]);
 
-        // Muat menu beserta relasi ingredients dan stockItem
         $menuIds = collect($data['items'])->pluck('menu_id');
         $menus = Menu::with(['category', 'ingredients.stockItem'])
             ->whereIn('id_menu', $menuIds)
             ->get()
             ->keyBy('id_menu');
 
-        // Akumulasikan kebutuhan bahan baku untuk seluruh item dalam transaksi
+        // Akumulasikan kebutuhan bahan baku
         $stockRequirements = [];
         foreach ($data['items'] as $item) {
             $menu = $menus->get($item['menu_id']);
@@ -49,29 +47,29 @@ class OrderController extends Controller
 
             foreach ($menu->ingredients as $ingredient) {
                 $stockItem = $ingredient->stockItem;
-                if (! $stockItem || ! $stockItem->is_active) {
-                    $itemName = $stockItem ? $stockItem->name : 'Bahan baku';
+                if (! $stockItem || ! $stockItem->status_aktif) {
+                    $itemName = $stockItem ? $stockItem->nama_barang : 'Bahan baku';
                     return response()->json([
-                        'message' => "Bahan baku '{$itemName}' sedang nonaktif, menu '{$menu->name}' tidak dapat dipesan.",
+                        'message' => "Bahan baku '{$itemName}' sedang nonaktif, menu '{$menu->nama_menu}' tidak dapat dipesan.",
                     ], 422);
                 }
 
-                $stockId = $ingredient->stock_items_id_stock_item;
-                $needed = (float) $ingredient->quantity_required * (int) $item['qty'];
+                $stockId = $ingredient->stok_barang_id_stok_barang;
+                $needed  = (float) $ingredient->jumlah_dibutuhkan * (int) $item['qty'];
 
                 if (! isset($stockRequirements[$stockId])) {
                     $stockRequirements[$stockId] = [
-                        'name' => $ingredient->stockItem?->name ?? "Bahan #{$stockId}",
-                        'unit' => $ingredient->stockItem?->unit ?? '',
-                        'current_stock' => (float) ($ingredient->stockItem?->current_stock ?? 0),
-                        'needed' => 0.0,
+                        'name'          => $stockItem->nama_barang,
+                        'unit'          => $stockItem->satuan,
+                        'current_stock' => (float) $stockItem->stok_saat_ini,
+                        'needed'        => 0.0,
                     ];
                 }
                 $stockRequirements[$stockId]['needed'] += $needed;
             }
         }
 
-        // Validasi ketersediaan stok di backend sebelum pesanan dibuat
+        // Validasi ketersediaan stok
         foreach ($stockRequirements as $stockId => $info) {
             if ($info['current_stock'] < $info['needed']) {
                 return response()->json([
@@ -82,40 +80,46 @@ class OrderController extends Controller
 
         $order = DB::transaction(function () use ($data, $menus) {
             $subtotal = 0;
-            $rows = [];
+            $rows     = [];
             foreach ($data['items'] as $item) {
                 $menu = $menus[$item['menu_id']];
-                $line = $menu->price * $item['qty'];
+                $line = $menu->harga * $item['qty'];
                 $subtotal += $line;
                 $rows[] = [
-                    'quantity' => $item['qty'],
-                    'price' => $menu->price,
-                    'subtotal' => $line,
-                    'menus_id_menu' => $menu->id_menu,
+                    'jumlah'           => $item['qty'],
+                    'harga'            => $menu->harga,
+                    'subtotal'         => $line,
+                    'menu_id_menu'     => $menu->id_menu,
                 ];
             }
 
             $discount = min((int) ($data['discount'] ?? 0), $subtotal);
-            $tax = 0;
-            $total = $subtotal - $discount;
+            $tax      = 0;
+            $total    = $subtotal - $discount;
 
-            $allDrinks = $menus->every(fn ($m) => strtolower($m->category->name ?? '') === 'minuman');
+            $allDrinks = $menus->every(fn ($m) => strtolower($m->category?->nama ?? '') === 'minuman');
 
             $today = now()->format('Ymd');
-            $seq = Order::whereDate('order_date', now()->toDateString())->lockForUpdate()->count() + 1;
+            $seq   = Order::whereDate('tanggal_pesanan', now()->toDateString())->lockForUpdate()->count() + 1;
+
+            $serviceType = match ($data['service_type']) {
+                'takeaway' => 'bawa pulang',
+                default    => 'makan di tempat',
+            };
 
             $order = Order::create([
-                'invoice_number' => 'INV-'.$today.'-'.str_pad($seq, 4, '0', STR_PAD_LEFT),
-                'order_date' => now(),
-                'subtotal' => $subtotal,
-                'discount' => $discount,
-                'tax' => $tax,
-                'total' => $total,
-                'status' => 'pending',
-                'customer_name' => $data['customer_name'] ?: 'Umum',
-                'order_type' => $allDrinks ? 'minuman' : 'makanan',
-                'service_type' => $data['service_type'],
-                'users_id_user' => Auth::id(),
+                'nomor_invoice'       => 'INV-' . $today . '-' . str_pad($seq, 4, '0', STR_PAD_LEFT),
+                'tanggal_pesanan'     => now(),
+                'subtotal'            => $subtotal,
+                'diskon'              => $discount,
+                'tax'                 => $tax,
+                'total'               => $total,
+                'status'              => 'ditunda',
+                'nama_pelanggan'      => $data['customer_name'] ?: 'Umum',
+                'jenis_pesanan'       => $allDrinks ? 'minuman' : 'makanan',
+                'jenis_layanan'       => $serviceType,
+                'pengguna_id_pengguna' => Auth::id(),
+                'token_struk'         => Str::random(16),
             ]);
 
             $order->items()->createMany($rows);
@@ -124,167 +128,160 @@ class OrderController extends Controller
         });
 
         return response()->json([
-            'message' => 'Pesanan tersimpan.',
-            'order_no' => $order->invoice_number,
-            'invoice_number' => $order->invoice_number,
-            'id' => $order->id_order,
+            'message'        => 'Pesanan tersimpan.',
+            'order_no'       => $order->nomor_invoice,
+            'invoice_number' => $order->nomor_invoice,
+            'id'             => $order->id_pesanan,
         ], 201);
     }
 
     /**
-     * Riwayat transaksi untuk kasir dan pemilik.
+     * Riwayat transaksi.
      */
     public function history()
     {
         $orders = Order::with(['items.menu', 'payment', 'user'])
-            ->orderByDesc('order_date')
+            ->orderByDesc('tanggal_pesanan')
             ->limit(200)
             ->get();
 
         return response()->json($orders->map(fn ($o) => [
-            'id' => $o->id_order,
-            'no' => $o->invoice_number,
-            'date' => Carbon::parse($o->order_date)->toIso8601String(),
-            'customer' => $o->customer_name,
-            'service_type' => $o->service_type,
-            'subtotal' => $o->subtotal,
-            'discount' => $o->discount,
-            'tax' => $o->tax,
-            'total' => $o->total,
-            'status' => $o->status,
-            'cancelled_at' => $o->cancelled_at ? Carbon::parse($o->cancelled_at)->toIso8601String() : null,
-            'cancel_reason' => $o->cancel_reason,
-            'cancel_note' => $o->cancel_note,
-            'refund_method' => $o->refund_method,
-            'payment_method' => $o->payment?->payment_method,
-            'amount_paid' => $o->payment?->amount,
-            'paid_at' => $o->payment?->paid_at ? Carbon::parse($o->payment->paid_at)->toIso8601String() : null,
-            'receipt_url' => $o->receipt_token ? rtrim(config('app.url'), '/') . route('receipt.show', $o->receipt_token, false) : null,
-            'user' => $o->user ? [
-                'id' => $o->user->id_user,
-                'name' => $o->user->name,
-                'role' => $o->user->role,
+            'id'             => $o->id_pesanan,
+            'no'             => $o->nomor_invoice,
+            'date'           => Carbon::parse($o->tanggal_pesanan)->toIso8601String(),
+            'customer'       => $o->nama_pelanggan,
+            'service_type'   => $o->jenis_layanan,
+            'subtotal'       => $o->subtotal,
+            'discount'       => $o->diskon,
+            'tax'            => $o->tax,
+            'total'          => $o->total,
+            'status'         => $o->status,
+            'cancelled_at'   => null,
+            'cancel_reason'  => null,
+            'cancel_note'    => null,
+            'refund_method'  => null,
+            'payment_method' => $o->payment?->metode_pembayaran,
+            'amount_paid'    => $o->payment?->nominal,
+            'paid_at'        => $o->payment?->tanggal_pembayaran ? Carbon::parse($o->payment->tanggal_pembayaran)->toIso8601String() : null,
+            'receipt_url'    => $o->token_struk ? rtrim(config('app.url'), '/') . route('receipt.show', $o->token_struk, false) : null,
+            'user'           => $o->user ? [
+                'id'   => $o->user->id_pengguna,
+                'name' => $o->user->nama,
+                'role' => $o->user->peran,
             ] : null,
-            'items' => $o->items->map(fn ($i) => [
-                'name' => $i->menu->name ?? '-',
-                'qty' => $i->quantity,
-                'price' => $i->price,
+            'items'          => $o->items->map(fn ($i) => [
+                'name'  => $i->menu?->nama_menu ?? '-',
+                'qty'   => $i->jumlah,
+                'price' => $i->harga,
             ])->values(),
         ])->values());
     }
 
     /**
-     * Konfirmasi pembayaran transaksi dan pengurangan stok bahan baku otomatis.
-     * Pengurangan stok dilakukan atomic dalam database transaction dengan lockForUpdate.
+     * Konfirmasi pembayaran dan pengurangan stok.
      */
     public function pay(Request $request, $id)
     {
         $data = $request->validate([
-            'payment_method' => 'required|in:cash,transfer,qris',
-            'received' => 'nullable|integer|min:0',
+            'payment_method'   => 'required|in:cash,transfer,qris',
+            'received'         => 'nullable|integer|min:0',
             'reference_number' => 'nullable|string|max:50',
         ]);
 
         $result = DB::transaction(function () use ($id, $data) {
-            // Lock order untuk mencegah update ganda saat concurrent request
             $order = Order::with(['items.menu.ingredients.stockItem'])
                 ->lockForUpdate()
                 ->findOrFail($id);
 
-            // Cegah pembayaran ganda & pengurangan stok berulang
-            if ($order->status !== 'pending') {
+            if ($order->status !== 'ditunda') {
                 return [
-                    'status' => 'sudah',
+                    'status'  => 'sudah',
                     'message' => 'Pesanan ini sudah dibayar atau dibatalkan.',
                 ];
             }
 
-            // Validasi nominal tunai
             if ($data['payment_method'] === 'cash' && (int) ($data['received'] ?? 0) < $order->total) {
                 return [
-                    'status' => 'kurang',
+                    'status'  => 'kurang',
                     'message' => 'Uang diterima kurang dari total tagihan.',
                 ];
             }
 
-            // 1. Akumulasikan kebutuhan bahan baku dari seluruh item pesanan
+            // Akumulasikan kebutuhan bahan baku
             $stockRequirements = [];
             foreach ($order->items as $orderItem) {
                 $menu = $orderItem->menu;
-                // Jika menu tidak memiliki resep, jangan mengasumsikan bahan apapun
                 if (! $menu || $menu->ingredients->isEmpty()) {
                     continue;
                 }
 
                 foreach ($menu->ingredients as $ingredient) {
-                    $stockId = $ingredient->stock_items_id_stock_item;
-                    $needed = (float) $ingredient->quantity_required * (int) $orderItem->quantity;
-
+                    $stockId = $ingredient->stok_barang_id_stok_barang;
+                    $needed  = (float) $ingredient->jumlah_dibutuhkan * (int) $orderItem->jumlah;
                     $stockRequirements[$stockId] = ($stockRequirements[$stockId] ?? 0.0) + $needed;
                 }
             }
 
-            // 2. Lock dan validasi stok bahan baku secara aman
+            // Lock dan validasi stok
             if (! empty($stockRequirements)) {
-                $stockItems = StockItem::whereIn('id_stock_item', array_keys($stockRequirements))
+                $stockItems = StockItem::whereIn('id_stok_barang', array_keys($stockRequirements))
                     ->lockForUpdate()
                     ->get()
-                    ->keyBy('id_stock_item');
+                    ->keyBy('id_stok_barang');
 
-                // Cek ketersediaan untuk setiap bahan baku
                 foreach ($stockRequirements as $stockId => $neededQty) {
                     $stockItem = $stockItems->get($stockId);
-                    $avail = (float) ($stockItem?->current_stock ?? 0);
+                    $avail     = (float) ($stockItem?->stok_saat_ini ?? 0);
 
-                    if (! $stockItem || ! $stockItem->is_active || $avail < $neededQty) {
-                        $itemName = $stockItem ? $stockItem->name : "Bahan #{$stockId}";
-                        $unit = $stockItem ? $stockItem->unit : '';
+                    if (! $stockItem || ! $stockItem->status_aktif || $avail < $neededQty) {
+                        $itemName = $stockItem ? $stockItem->nama_barang : "Bahan #{$stockId}";
+                        $unit     = $stockItem ? $stockItem->satuan : '';
 
                         return [
-                            'status' => 'stok_kurang',
-                            'message' => $stockItem && ! $stockItem->is_active
+                            'status'  => 'stok_kurang',
+                            'message' => $stockItem && ! $stockItem->status_aktif
                                 ? "Bahan baku '{$itemName}' sudah dinonaktifkan. Transaksi tidak dapat diproses."
-                                : "Stok bahan baku '{$itemName}' tidak mencukupi untuk menyelesaikan transaksi (tersedia: {$avail} {$unit}, dibutuhkan: {$neededQty} {$unit}).",
+                                : "Stok bahan baku '{$itemName}' tidak mencukupi (tersedia: {$avail} {$unit}, dibutuhkan: {$neededQty} {$unit}).",
                         ];
                     }
                 }
 
-                // 3. Kurangi stok aktual dan catat riwayat pergerakan stok
+                // Kurangi stok dan catat pergerakan
                 foreach ($stockRequirements as $stockId => $neededQty) {
-                    $stockItem = $stockItems->get($stockId);
-                    $deductQty = (int) ceil($neededQty);
+                    $stockItem  = $stockItems->get($stockId);
+                    $deductQty  = (int) ceil($neededQty);
 
-                    $stockItem->decrement('current_stock', $deductQty);
+                    $stockItem->decrement('stok_saat_ini', $deductQty);
 
                     StockMovement::create([
-                        'type' => 'out',
-                        'quantity' => $deductQty,
-                        'source_type' => 'other',
-                        'description' => "Penjualan: {$order->invoice_number}",
-                        'users_id_user' => Auth::id() ?: $order->users_id_user,
-                        'stock_items_id_stock_item' => $stockId,
+                        'jenis_pergerakan'          => 'keluar',
+                        'jumlah'                    => $deductQty,
+                        'sumber'                    => 'other',
+                        'deskripsi'                 => "Penjualan: {$order->nomor_invoice}",
+                        'pengguna_id_pengguna'       => Auth::id() ?: $order->pengguna_id_pengguna,
+                        'stok_barang_id_stok_barang' => $stockId,
                     ]);
                 }
             }
 
-            // 4. Catat pembayaran
+            // Catat pembayaran
             Payment::create([
-                'payment_method' => $data['payment_method'],
-                'amount' => $order->total,
-                'paid_at' => now(),
-                'reference_number' => $data['reference_number'] ?? null,
-                'orders_id_order' => $order->id_order,
+                'metode_pembayaran' => $data['payment_method'],
+                'nominal'           => $order->total,
+                'tanggal_pembayaran' => now(),
+                'nomor_referensi'   => $data['reference_number'] ?? null,
+                'pesanan_id_pesanan' => $order->id_pesanan,
             ]);
 
-            // 5. Ubah status pesanan menjadi completed
-            $orderUpdates = ['status' => 'completed'];
-            if (! $order->receipt_token) {
-                $orderUpdates['receipt_token'] = Str::random(16);
+            // Ubah status menjadi selesai
+            $orderUpdates = ['status' => 'selesai'];
+            if (! $order->token_struk) {
+                $orderUpdates['token_struk'] = Str::random(16);
             }
             $order->update($orderUpdates);
 
             return [
-                'status' => 'ok',
+                'status'  => 'ok',
                 'message' => 'Pembayaran berhasil.',
             ];
         });
@@ -297,10 +294,7 @@ class OrderController extends Controller
     }
 
     /**
-     * Batalkan pesanan yang sudah dibayar.
-     * Data pembayaran tetap disimpan; status pesanan menjadi 'cancelled'.
-     * Stok dikembalikan (opsional) dari catatan pergerakan stok transaksi ini,
-     * sehingga jumlahnya sama persis dengan yang dikurangi saat pembayaran.
+     * Batalkan pesanan yang sudah selesai.
      */
     public function cancel(Request $request, $id)
     {
@@ -316,20 +310,20 @@ class OrderController extends Controller
         $result = DB::transaction(function () use ($id, $data) {
             $order = Order::lockForUpdate()->findOrFail($id);
 
-            if ($order->status !== 'completed') {
+            if ($order->status !== 'selesai') {
                 return [
-                    'ok' => false,
+                    'ok'      => false,
                     'message' => 'Hanya pesanan yang sudah dibayar yang dapat dibatalkan.',
                 ];
             }
 
             if ($data['restore_stock']) {
-                $movements = StockMovement::where('type', 'out')
-                    ->where('description', "Penjualan: {$order->invoice_number}")
+                $movements = StockMovement::where('jenis_pergerakan', 'keluar')
+                    ->where('deskripsi', "Penjualan: {$order->nomor_invoice}")
                     ->get();
 
                 foreach ($movements as $m) {
-                    $stockItem = StockItem::whereKey($m->stock_items_id_stock_item)
+                    $stockItem = StockItem::whereKey($m->stok_barang_id_stok_barang)
                         ->lockForUpdate()
                         ->first();
 
@@ -337,27 +331,22 @@ class OrderController extends Controller
                         continue;
                     }
 
-                    $stockItem->increment('current_stock', $m->quantity);
+                    $stockItem->increment('stok_saat_ini', $m->jumlah);
 
                     StockMovement::create([
-                        'type' => 'in',
-                        'quantity' => $m->quantity,
-                        'source_type' => 'other',
-                        'description' => "Pembatalan: {$order->invoice_number}",
-                        'users_id_user' => Auth::id(),
-                        'stock_items_id_stock_item' => $stockItem->id_stock_item,
+                        'jenis_pergerakan'          => 'masuk',
+                        'jumlah'                    => $m->jumlah,
+                        'sumber'                    => 'other',
+                        'deskripsi'                 => "Pembatalan: {$order->nomor_invoice}",
+                        'pengguna_id_pengguna'       => Auth::id(),
+                        'stok_barang_id_stok_barang' => $stockItem->id_stok_barang,
                     ]);
                 }
             }
 
-            $order->forceFill([
-                'status'        => 'cancelled',
-                'cancelled_at'  => now(),
-                'cancel_reason' => $data['reason'],
-                'cancel_note'   => $data['note'] ?? null,
-                'refund_method' => $data['refund_method'],
-                'cancelled_by'  => Auth::id(),
-            ])->save();
+            // Update status ke dibatalkan
+            $order->status = 'dibatalkan';
+            $order->save();
 
             return ['ok' => true, 'message' => 'Pesanan berhasil dibatalkan.'];
         });

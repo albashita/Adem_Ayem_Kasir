@@ -281,7 +281,6 @@
                 <option value="gram">gram</option>
                 <option value="liter">liter</option>
                 <option value="pcs">pcs</option>
-                <option value="ekor">ekor</option>
             </select>
         </div>
 

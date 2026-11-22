@@ -149,12 +149,18 @@ function getFilteredHistory() {
 
   return histOrders.filter(o => {
     // Filter status tab
-    if (histFilter === 'belum' && o.status !== 'pending') return false;
-    if (histFilter === 'sudah' && o.status !== 'completed') return false;
-    if (histFilter === 'batal' && o.status !== 'cancelled') return false;
+    if (histFilter === 'belum' && o.status !== 'ditunda') return false;
+    if (histFilter === 'sudah' && o.status !== 'selesai') return false;
+    if (histFilter === 'batal' && o.status !== 'dibatalkan') return false;
 
-    // Filter tipe layanan
-    if (tipe && o.service_type !== tipe) return false;
+    // Filter tipe layanan (backend mengirim teks Indonesia: 'bawa pulang' / 'makan di tempat')
+    if (tipe) {
+      const st = o.service_type || '';
+      const isTakeaway = st === 'bawa pulang' || st === 'takeaway';
+      const isDineIn   = st === 'makan di tempat' || st === 'dine-in';
+      if (tipe === 'takeaway' && !isTakeaway) return false;
+      if (tipe === 'dine-in' && !isDineIn) return false;
+    }
 
     // Filter metode pembayaran
     if (metode && (o.payment_method || '').toLowerCase() !== metode.toLowerCase()) {
@@ -197,9 +203,10 @@ function renderHistory() {
   }
 
   histBody.innerHTML = list.map(o => {
-    const isTakeaway = o.service_type === 'takeaway';
-    const isCompleted = o.status === 'completed';
-    const isCancelled = o.status === 'cancelled';
+    const st          = o.service_type || '';
+    const isTakeaway  = st === 'bawa pulang' || st === 'takeaway';
+    const isCompleted = o.status === 'selesai';
+    const isCancelled = o.status === 'dibatalkan';
 
     const serviceBadge = `<span class="badge ${isTakeaway ? 'badge-take' : 'badge-dine'}">${isTakeaway ? 'Bawa Pulang' : 'Makan di Tempat'}</span>`;
 
@@ -260,7 +267,7 @@ function histToTrx(o) {
     change: o.change ?? 0,
     kasir: (typeof currentUser === 'function' && currentUser()) ? currentUser().name : (typeof SERVER_USER !== 'undefined' ? SERVER_USER.name : 'Kasir'),
     customer: o.customer || 'Umum',
-    orderType: o.service_type || 'dine-in',
+    orderType: (o.service_type === 'bawa pulang' || o.service_type === 'takeaway') ? 'takeaway' : 'dine-in',
     receiptUrl: o.receipt_url || ''
   };
 }
@@ -285,7 +292,8 @@ function openPayOrder(id) {
 
   const typeEl = document.getElementById('payBillType');
   if (typeEl) {
-    typeEl.textContent = payingOrder.service_type === 'takeaway' ? 'Bawa Pulang' : 'Makan di Tempat';
+    const st = payingOrder.service_type || '';
+    typeEl.textContent = (st === 'bawa pulang' || st === 'takeaway') ? 'Bawa Pulang' : 'Makan di Tempat';
   }
 
   const subEl = document.getElementById('payBillSubtotal');
