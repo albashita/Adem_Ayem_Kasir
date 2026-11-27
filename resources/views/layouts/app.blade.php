@@ -18,6 +18,7 @@
         'pengguna.index'    => 'pengguna',
         'menu.index'        => 'menu',
         'stok.index'        => 'stok',
+        'stok-gudang.index' => 'stok_gudang',
         'pengeluaran.index' => 'pengeluaran',
         'kasir.index'       => 'kasir',
         'riwayat.index'     => 'riwayat',
@@ -70,6 +71,7 @@
             pengguna: @json(route('pengguna.index')),
             menu: @json(route('menu.index')),
             stok: @json(route('stok.index')),
+            stok_gudang: @json(route('stok-gudang.index')),
             pengeluaran: @json(route('pengeluaran.index')),
             kasir: @json(route('kasir.index')),
             riwayat: @json(url('/riwayat')),
@@ -100,6 +102,7 @@
     <script src="{{ asset('js/modules/users.js') }}"></script>
     <script src="{{ asset('js/modules/menu.js') }}"></script>
     <script src="{{ asset('js/modules/stok.js') }}"></script>
+    <script src="{{ asset('js/modules/stok-gudang.js') }}"></script>
     <script src="{{ asset('js/modules/pengeluaran.js') }}"></script>
     <script src="{{ asset('js/modules/kasir.js') }}"></script>
     <script src="{{ asset('js/modules/payment.js') }}"></script>

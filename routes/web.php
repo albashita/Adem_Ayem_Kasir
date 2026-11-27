@@ -10,6 +10,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QrMenuController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\StockItemController;
+use App\Http\Controllers\StokGudangController;
 use App\Http\Controllers\UserController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -158,8 +159,9 @@ Route::middleware('auth')->group(function () use ($role) {
             ->name('menu.recipe.destroy-ingredient');
     });
 
-    // Admin — Stok Barang
+    // Admin — Daftar Stok (Stok Bahan & Stok Gudang)
     Route::group(['middleware' => [$role('admin')]], function () {
+        // Stok Bahan
         Route::get('/stok', [StockItemController::class, 'index'])->name('stok.index');
         Route::get('/stok/data', [StockItemController::class, 'data'])->name('stok.data');
         Route::get('/stok/movements', [StockItemController::class, 'movements'])->name('stok.movements');
@@ -170,6 +172,20 @@ Route::middleware('auth')->group(function () use ($role) {
         Route::post('/stok/{stockItem}/deactivate', [StockItemController::class, 'destroy'])->name('stok.deactivate');
         Route::post('/stok/{stockItem}/stock-in', [StockItemController::class, 'stockIn'])->name('stok.stock-in');
         Route::post('/stok/{stockItem}/stock-out', [StockItemController::class, 'stockOut'])->name('stok.stock-out');
+
+        // Stok Gudang — Master Bahan
+        Route::get('/stok-gudang', [StokGudangController::class, 'index'])->name('stok-gudang.index');
+        Route::get('/stok-gudang/data', [StokGudangController::class, 'data'])->name('stok-gudang.data');
+        Route::post('/stok-gudang', [StokGudangController::class, 'store'])->name('stok-gudang.store');
+        Route::put('/stok-gudang/{stokGudang}', [StokGudangController::class, 'update'])->name('stok-gudang.update');
+        Route::delete('/stok-gudang/{stokGudang}', [StokGudangController::class, 'destroy'])->name('stok-gudang.destroy');
+
+        // Stok Gudang — Pencatatan Harian
+        Route::post('/stok-gudang/simpan-harian', [StokGudangController::class, 'simpanHarian'])->name('stok-gudang.simpan-harian');
+
+        // Stok Gudang — Riwayat
+        Route::get('/stok-gudang/riwayat', [StokGudangController::class, 'riwayatIndex'])->name('stok-gudang.riwayat');
+        Route::get('/stok-gudang/riwayat/data', [StokGudangController::class, 'riwayatData'])->name('stok-gudang.riwayat.data');
 
         // Admin — Pengeluaran
         Route::get('/pengeluaran', [ExpenseController::class, 'index'])->name('pengeluaran.index');

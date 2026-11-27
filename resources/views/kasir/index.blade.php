@@ -59,8 +59,8 @@
         <div id="cartBody">
             <div class="empty">Belum ada item</div>
         </div>
-
-        <div class="form-row" style="margin-bottom:8px;">
+   
+        <!-- <div class="form-row" style="margin-bottom:8px;">
             <div class="field">
                 <label>Diskon (Rp)</label>
                 <input id="discountInput" type="number"
@@ -71,7 +71,7 @@
                     onclick="applyDiscount()">
                 Terapkan
             </button>
-        </div>
+        </div> -->
 
         <div class="rline-mini">
             <span>Subtotal</span>

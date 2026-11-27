@@ -79,7 +79,7 @@ function receiptRowsHTML(t) {
     <div class="rline"><span>Kasir: ${escapeMenuHTML(t.kasir || '-')}</span><span>${t.orderType === 'takeaway' ? 'Bawa pulang' : 'Makan di tempat'}</span></div>
     <div class="rline"><span>Pelanggan</span><span>${escapeMenuHTML(t.customer || '-')}</span></div>
     <hr>${itemsHtml}<hr>
-    <div class="rline"><span>Subtotal</span><span>${rupiah(t.subtotal)}</span></div>
+    
     ${t.discount > 0 ? `<div class="rline"><span>Diskon</span><span>- ${rupiah(t.discount)}</span></div>` : ''}
     <div class="rline"><b>TOTAL</b><b>${rupiah(t.total)}</b></div>
     <div class="rline"><span>${PAY_LABELS[t.payment] || t.payment}</span><span>${t.payment === 'tunai' ? rupiah(t.received) : '-'}</span></div>
@@ -115,9 +115,9 @@ function openReceiptModal(t) {
   const bodyEl = document.getElementById('receiptModalBody');
   if (bodyEl) {
     bodyEl.innerHTML = `
-      <div style="text-align:center"><b>ADEM AYEM</b><br><span style="font-size:11px;color:var(--muted)">Jl. Contoh No. 1, Kotamu</span></div>
+      <div style="text-align:center"><b>ADEM AYEM</b><br><span style="font-size:11px;color:var(--muted)">Jl. Ir. Soekarno, Kec. Geneng, Kab Ngawi</span></div>
       <hr>${receiptRowsHTML(t)}<hr>
-      <div style="text-align:center;font-size:11.5px;">Terima kasih atas kunjungan Anda<br>Simpan struk ini sebagai bukti<br>Harga di atas sudah termasuk PPN</div>`;
+      <div style="text-align:center;font-size:11.5px;">Harga di atas sudah termasuk PPN</div>`;
   }
 
   const qrEl = document.getElementById('fakeQr');
@@ -156,7 +156,7 @@ function printLastReceipt() {
   if (printEl) {
     printEl.innerHTML = `
       <div class="receipt">
-        <div class="center"><b>ADEM AYEM</b><br><span style="font-size:10.5px;">Jl. Contoh No. 1, Kotamu</span></div>
+        <div class="center"><b>ADEM AYEM</b><br><span style="font-size:10.5px;">Jl. Ir. Soekarno, Dadapan, Klitik, Kec. Geneng, Kabupaten Ngawi, Jawa Timur 63271</span></div>
         <hr>${receiptRowsHTML(lastTrx)}<hr>
         <div class="center" style="margin-bottom:8px;">Terima kasih atas kunjungan Anda<br>Simpan struk ini sebagai bukti<br>Harga di atas sudah termasuk PPN</div>
         <div class="center">${buildReceiptQr(lastTrx)}</div>

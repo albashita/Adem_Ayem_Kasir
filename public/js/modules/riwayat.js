@@ -375,6 +375,11 @@ async function confirmPayOrder() {
     closePaymentModal();
     openReceiptModal(lastTrx);
 
+    // Cetak otomatis setelah struk dirender (jeda singkat supaya isi struk & QR siap)
+    setTimeout(function () {
+      if (typeof window.printLastReceipt === 'function') window.printLastReceipt();
+    }, 300);
+
     // Muat ulang data riwayat
     await loadHistory();
 
@@ -486,7 +491,7 @@ window.openCancelOrder = openCancelOrder;
 window.closeCancelOrder = closeCancelOrder;
 window.confirmCancelOrder = confirmCancelOrder;
 
-// Cetak struk lewat iframe tersembunyi (hanya struk + QR yang tercetak)
+// Cetak struk lewat iframe tersembunyi (khusus printer thermal 58mm)
 document.addEventListener('DOMContentLoaded', function () {
   window.printLastReceipt = function () {
     const struk = document.getElementById('receiptModalBody');
@@ -509,26 +514,143 @@ document.addEventListener('DOMContentLoaded', function () {
 <meta charset="utf-8">
 <title>Struk Pembayaran</title>
 <style>
-  @page { size: 80mm auto; margin: 0; }
+  @page { size: 58mm auto; margin: 0; }
   * { box-sizing: border-box; }
-  body { margin:0; padding:4mm; width:80mm; font-family:'Courier New',monospace; font-size:12px; color:#000; }
-  .rline { display:flex; justify-content:space-between; padding:1px 0; }
-  hr { border:none; border-top:1px dashed #000; margin:6px 0; }
-  .center { text-align:center; }
-  .qr { text-align:center; margin-top:10px; }
-  .qr img, .qr svg, .qr canvas { width:36mm; height:auto; }
+  html, body { margin: 0; padding: 0; background: #fff; height: auto !important; }
+  body {
+    width: 48mm;
+    padding: 0 1mm;
+    font-family: 'Courier New', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #000;
+    -webkit-text-stroke: 0.25px #000;
+  }
+  #struk, #struk * {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    font-family: 'Courier New', monospace !important;
+    font-size: 10px !important;
+  }
+  hr { border: none; border-top: 1px dashed #000; margin: 6px 0; }
+  .center { text-align: center; }
+  .qr { text-align: center; margin-top: 8px; }
+  .qr:empty { display: none; }
+  .qr img, .qr svg, .qr canvas { width: 28mm; height: auto; }
+
+  /* Header info transaksi */
+  .info-no { margin: 2px 0; word-break: break-all; }
+  .info-row { display: flex; gap: 0; padding: 1px 0; }
+  .info-row .lbl { width: 10ch; flex-shrink: 0; }
+  .info-row .val { flex: 1; min-width: 0; word-break: break-word; }
 </style>
 </head>
 <body>
-  ${struk.innerHTML}
-  <div class="qr">${qr ? qr.innerHTML : ''}</div>
+  <div id="struk">${struk.innerHTML}</div>
+  <div class="qr">${qr ? qr.innerHTML.trim() : ''}</div>
 </body>
 </html>`);
     doc.close();
 
+    // ── 1. Baris dua kolom: label kiri, nominal rata kanan ──
+    const INLINE_OK = ['BR', 'B', 'STRONG', 'I', 'EM', 'U'];
+    const sederhana = function (k) {
+      if (['HR', 'TABLE', 'DIV', 'P', 'UL', 'OL'].includes(k.tagName)) return false;
+      return [...k.children].every(function (c) { return INLINE_OK.includes(c.tagName); });
+    };
+
+    doc.querySelectorAll('#struk *').forEach(function (el) {
+      // "teks biasa" + 1 elemen nominal -> bungkus teksnya jadi elemen sendiri
+      if (el.children.length === 1 && !INLINE_OK.includes(el.children[0].tagName)) {
+        const teks = [...el.childNodes].filter(function (n) {
+          return n.nodeType === 3 && n.textContent.trim();
+        });
+        if (teks.length === 1) {
+          const sp = doc.createElement('span');
+          sp.textContent = teks[0].textContent.trim();
+          el.insertBefore(sp, teks[0]);
+          teks[0].remove();
+        }
+      }
+
+      const anak = [...el.children];
+      if (anak.length !== 2) return;
+      if (!anak.every(sederhana)) return;
+
+      el.style.setProperty('display', 'flex', 'important');
+      el.style.setProperty('justify-content', 'space-between', 'important');
+      el.style.setProperty('align-items', 'flex-end', 'important');
+      el.style.setProperty('gap', '8px', 'important');
+
+      const kiri = anak[0], kanan = anak[1];
+      kiri.style.setProperty('flex', '1', 'important');
+      kiri.style.setProperty('min-width', '0', 'important');
+      kiri.style.setProperty('text-align', 'left', 'important');
+      kiri.style.setProperty('word-break', 'break-word', 'important');
+
+      kanan.style.setProperty('white-space', 'nowrap', 'important');
+      kanan.style.setProperty('text-align', 'right', 'important');
+      kanan.style.setProperty('flex-shrink', '0', 'important');
+    });
+
+    // ── 2. Rapikan header: No / Tanggal / Kasir / Tipe / Pelanggan ──
+    (function rapikanHeader() {
+      let rNo = null, rKasir = null, rPel = null;
+
+      doc.querySelectorAll('#struk *').forEach(function (el) {
+        if (el.children.length !== 2) return;
+        const a = el.children[0], b = el.children[1];
+        if (a.children.length || b.children.length) return; // hanya baris leaf
+        const t = a.textContent.trim();
+        if (!rNo && /^No\.?\s/i.test(t)) rNo = el;
+        else if (!rKasir && /^Kasir/i.test(t)) rKasir = el;
+        else if (!rPel && /^Pelanggan/i.test(t)) rPel = el;
+      });
+
+      if (!rNo || !rKasir || !rPel) return; // struktur tidak dikenali -> biarkan apa adanya
+
+      const noInv     = rNo.children[0].textContent.replace(/^No\.?\s*/i, '').trim();
+      const tanggal   = rNo.children[1].textContent.trim();
+      const kasir     = rKasir.children[0].textContent.replace(/^Kasir:?\s*/i, '').trim();
+      const tipe      = rKasir.children[1].textContent.trim();
+      const pelanggan = rPel.children[1].textContent.trim();
+
+      const esc = function (s) {
+        return String(s).replace(/[&<>"]/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+        });
+      };
+      const baris = function (lbl, val) {
+        return '<div class="info-row"><span class="lbl">' + lbl +
+               '</span><span class="val">: ' + esc(val) + '</span></div>';
+      };
+
+      const box = doc.createElement('div');
+      box.innerHTML =
+        '<div class="info-no">No. ' + esc(noInv) + '</div>' +
+        baris('Tanggal', tanggal) +
+        baris('Kasir', kasir) +
+        baris('Tipe', tipe) +
+        baris('Pelanggan', pelanggan);
+
+      rNo.parentNode.insertBefore(box, rNo);
+      [rNo, rKasir, rPel].forEach(function (r) { r.remove(); });
+    })();
+
+    // ── 3. Set tinggi halaman sesuai isi struk (anti kertas terbuang) ──
+    (function setTinggiHalaman() {
+      const px = Math.max(doc.body.scrollHeight, doc.documentElement.scrollHeight);
+      const mm = Math.ceil(px * 25.4 / 96) + 4; // +4mm supaya baris terakhir tidak terpotong
+      const st = doc.createElement('style');
+      st.textContent = '@page { size: 58mm ' + mm + 'mm; margin: 0; }';
+      doc.head.appendChild(st);
+    })();
+
     setTimeout(function () {
       f.contentWindow.focus();
       f.contentWindow.print();
-    }, 300);
+    }, 500);
   };
 });

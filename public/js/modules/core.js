@@ -16,7 +16,15 @@ const NAV = [
   { key: 'dashboard',   label: 'Dashboard',            roles: ['superadmin', 'administrator'] },
   { key: 'pengguna',    label: 'Pengguna',             roles: ['superadmin'] },
   { key: 'menu',        label: 'Kelola Menu',          roles: ['superadmin'] },
-  { key: 'stok',        label: 'Stok Barang',          roles: ['administrator'] },
+  {
+    key: 'daftar_stok',
+    label: 'Daftar Stok',
+    roles: ['administrator'],
+    children: [
+      { key: 'stok',        label: 'Stok Bahan',  roles: ['administrator'] },
+      { key: 'stok_gudang', label: 'Stok Gudang', roles: ['administrator'] }
+    ]
+  },
   { key: 'pengeluaran', label: 'Pengeluaran',          roles: ['administrator'] },
   { key: 'kasir',       label: 'Kasir',                roles: ['kasir'] },
   { key: 'riwayat',     label: 'Transaksi Pembayaran', roles: ['kasir'] },
@@ -25,7 +33,14 @@ const NAV = [
 ];
 
 const titles = {};
-NAV.forEach(n => { titles[n.key] = n.label; });
+NAV.forEach(n => {
+  if (n.children) {
+    titles[n.key] = n.label;
+    n.children.forEach(c => { titles[c.key] = c.label; });
+  } else {
+    titles[n.key] = n.label;
+  }
+});
 
 const CAT_LABEL = {
   makanan: 'Makanan',
@@ -135,7 +150,12 @@ function doLogin() {
     sessionStorage.setItem(LSS, found.id);
     err.textContent = '';
     const first = NAV.find(n => n.roles.includes(found.role));
-    window.location.href = ROUTE_URLS[first.key] || ROUTE_URLS.dashboard;
+    let firstKey = first ? first.key : 'dashboard';
+    if (first && first.children) {
+      const allowedChild = first.children.find(c => c.roles.includes(found.role));
+      if (allowedChild) firstKey = allowedChild.key;
+    }
+    window.location.href = ROUTE_URLS[firstKey] || ROUTE_URLS.dashboard;
   } else {
     err.textContent = 'Username atau password salah.';
   }
@@ -158,6 +178,8 @@ const NAV_ICONS = {
   resep_produksi: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10M6 10h10M6 14h6"/>',
   produksi:       '<path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/><circle cx="12" cy="12" r="4"/>',
   stok:           '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+  daftar_stok:    '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+  stok_gudang:    '<path d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2 7h14l-2-7"/>',
   pengeluaran:    '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9.5h20M6 15h3M14 15h4"/>',
   kasir:     '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.7a1.5 1.5 0 0 0 1.5-1.1L21 7H6"/>',
   riwayat:   '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/>',
@@ -172,7 +194,7 @@ function navIcon(key) {
   return '<svg class="navico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (NAV_ICONS[key] || '') + '</svg>';
 }
 
-// Membangun navigasi sidebar sesuai role (menu datar untuk semua role)
+// Membangun navigasi sidebar sesuai role (mendukung menu bertingkat / subnav)
 function buildSidebar(role) {
   const nav = document.getElementById('sidebarNav');
   if (!nav) return;
@@ -188,6 +210,45 @@ function buildSidebar(role) {
     '<div class="rolechip" id="roleChip">' + escapeMenuHTML(ROLE_LABEL[role] || role) + '</div>';
 
   NAV.filter(n => n.roles.includes(role)).forEach(n => {
+    // Jika item memiliki submenu (children)
+    if (n.children) {
+      const allowedChildren = n.children.filter(c => c.roles.includes(role));
+      if (!allowedChildren.length) return;
+
+      const isChildActive = allowedChildren.some(c => c.key === PAGE_KEY);
+      const groupDiv = document.createElement('div');
+      groupDiv.className = 'navgroup' + (isChildActive ? ' open' : '');
+
+      const headBtn = document.createElement('button');
+      headBtn.type = 'button';
+      headBtn.className = 'navbtn group-head' + (isChildActive ? ' active' : '');
+      headBtn.innerHTML = navIcon(n.key) +
+        '<span>' + escapeMenuHTML(n.label) + '</span>' +
+        '<svg class="caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+
+      headBtn.onclick = function() {
+        groupDiv.classList.toggle('open');
+      };
+      groupDiv.appendChild(headBtn);
+
+      const subnavDiv = document.createElement('div');
+      subnavDiv.className = 'subnav';
+
+      allowedChildren.forEach(c => {
+        const subActive = c.key === PAGE_KEY;
+        const subA = document.createElement('a');
+        subA.className = 'navbtn sub' + (subActive ? ' active' : '');
+        subA.href = ROUTE_URLS[c.key] || '#';
+        if (subActive) subA.setAttribute('aria-current', 'page');
+        subA.innerHTML = '<span>' + escapeMenuHTML(c.label) + '</span>';
+        subnavDiv.appendChild(subA);
+      });
+
+      groupDiv.appendChild(subnavDiv);
+      nav.appendChild(groupDiv);
+      return;
+    }
+
     const label = (n.key === 'laporan' && role === 'administrator') ? 'Laporan Stok' : n.label;
     const active = n.key === PAGE_KEY;
     const a = document.createElement('a');
@@ -214,10 +275,27 @@ function bootstrapPage() {
     return;
   }
 
-  const navItem = NAV.find(n => n.key === PAGE_KEY);
+  // Cari item baik di top level maupun di children
+  let navItem = null;
+  for (const n of NAV) {
+    if (n.key === PAGE_KEY) { navItem = n; break; }
+    if (n.children) {
+      const found = n.children.find(c => c.key === PAGE_KEY);
+      if (found) { navItem = found; break; }
+    }
+  }
+
   if (!navItem || !navItem.roles.includes(user.role)) {
-    const first = NAV.find(n => n.roles.includes(user.role));
-    window.location.href = first ? ROUTE_URLS[first.key] : ROUTE_URLS.login;
+    let firstKey = null;
+    for (const n of NAV) {
+      if (n.children) {
+        const found = n.children.find(c => c.roles.includes(user.role));
+        if (found) { firstKey = found.key; break; }
+      } else if (n.roles.includes(user.role)) {
+        firstKey = n.key; break;
+      }
+    }
+    window.location.href = firstKey ? ROUTE_URLS[firstKey] : ROUTE_URLS.login;
     return;
   }
 
@@ -244,6 +322,9 @@ function bootstrapPage() {
   }
   if (PAGE_KEY === 'stok' && typeof renderStok === 'function') {
     renderStok();
+  }
+  if (PAGE_KEY === 'stok_gudang' && typeof renderStokGudang === 'function') {
+    renderStokGudang();
   }
   if (PAGE_KEY === 'pengeluaran' && typeof renderPengeluaran === 'function') {
     renderPengeluaran();
