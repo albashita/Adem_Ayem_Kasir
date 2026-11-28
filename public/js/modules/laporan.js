@@ -24,6 +24,12 @@ function periodText(from, to) {
   return `Periode ${from ? fmtDay(from) : 'awal'} – ${to ? fmtDay(to) : 'sekarang'}`;
 }
 
+// Teks periode singkat untuk di layar (PDF/Excel tetap memakai teks lengkap)
+function shortPeriod(from, to) {
+  if (from && to && from === to) return fmtDay(from);
+  return `${from ? fmtDay(from) : 'awal'} – ${to ? fmtDay(to) : 'sekarang'}`;
+}
+
 function normalizePaymentName(value) {
   const p = String(value || '').toLowerCase().trim();
   if (['cash', 'tunai', 'uang tunai'].includes(p)) return 'cash';
@@ -70,6 +76,7 @@ let reportBackendData = {
 
 const REPORT_TABS = ['stok', 'pemasukan', 'pengeluaran'];
 const reportExport = {};
+let activeReportTab = 'pemasukan';
 
 const ROLE_TABS = {
   superadmin:    ['stok', 'pemasukan', 'pengeluaran'],
@@ -92,6 +99,10 @@ function allowedTabs() {
 
 function switchReportTab(name) {
   if (!allowedTabs().includes(name)) name = allowedTabs()[0];
+
+  const prevTab = activeReportTab;
+  activeReportTab = name;
+
   REPORT_TABS.forEach(t => {
     const panel = document.getElementById('tab-' + t);
     if (panel) panel.style.display = t === name ? '' : 'none';
@@ -99,6 +110,9 @@ function switchReportTab(name) {
   document.querySelectorAll('.report-tab').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tab === name);
   });
+
+  // Tab Stock punya rentang tanggal sendiri, jadi ambil ulang data saat berpindah ke/dari Stock
+  if (prevTab !== name && (name === 'stok' || prevTab === 'stok')) fetchReportData();
 }
 
 function applyRoleTabs() {
@@ -143,9 +157,15 @@ async function fetchReportData() {
   const page = document.getElementById('laporanPage');
   const urlBase = page?.dataset.dataUrl || '/laporan/data';
 
-  // Ambil tanggal filter aktif
-  const from = document.getElementById('repFrom')?.value || document.getElementById('repSpendFrom')?.value || '';
-  const to = document.getElementById('repTo')?.value || document.getElementById('repSpendTo')?.value || '';
+  // Ambil tanggal filter sesuai tab yang sedang aktif
+  let from, to;
+  if (activeReportTab === 'stok') {
+    from = document.getElementById('stFrom')?.value || '';
+    to   = document.getElementById('stTo')?.value || '';
+  } else {
+    from = document.getElementById('repFrom')?.value || document.getElementById('repSpendFrom')?.value || '';
+    to   = document.getElementById('repTo')?.value || document.getElementById('repSpendTo')?.value || '';
+  }
 
   const url = new URL(urlBase, window.location.origin);
   if (from) url.searchParams.set('from', from);
@@ -183,11 +203,10 @@ function updateFinancialSummary() {
   const netEl = document.getElementById('finSummaryNet');
   if (netEl) {
     netEl.textContent = rupiah(net);
-    netEl.style.color = net >= 0 ? '#1f5e3a' : '#dc2626';
+    // hijau saat laba, merah saat rugi
+    netEl.style.color = net >= 0 ? '#1d5c3a' : '#dc2626';
   }
-
-  setText('spTabTotalAmount', rupiah(exp));
-  setText('spTabCount', `${(reportBackendData.expenses || []).length} pengeluaran tercatat`);
+  // Kartu tab Pengeluaran diisi di filterExpenseReport() agar mengikuti filter
 }
 
 // ===================== TAB PEMASUKAN =====================
@@ -216,7 +235,7 @@ function filterIncomeReport() {
     { h: 'No. Nota' },
     { h: 'Pelanggan' },
     { h: 'Item Pesanan' },
-    { h: 'Metode' },
+    { h: 'Metode', type: 'metode' },
     { h: 'Total', type: 'money', right: true }
   ];
 
@@ -235,7 +254,7 @@ function filterIncomeReport() {
   const footLabel = `Total Pemasukan (${orders.length} transaksi)`;
   const empty = 'Tidak ada transaksi lunas pada periode ini.';
 
-  setText('repPeriod', sub);
+  setText('repPeriod', `${shortPeriod(from, to)} · ${orders.length} transaksi`);
   renderGenericTable('repTable', cols, rows, empty, {
     label: footLabel, labelSpan: 6, value: rupiah(totalFiltered), valueSpan: 1, valueRight: true
   });
@@ -279,10 +298,13 @@ function filterExpenseReport() {
 
   const totalFiltered = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
 
+  // Kartu ringkasan tab Pengeluaran (mengikuti filter)
+  setText('spTabTotalAmount', rupiah(totalFiltered));
+
   const cols = [
     { h: 'No.', width: '50px' },
     { h: 'Tanggal' },
-    { h: 'Kategori Pengeluaran' },
+    { h: 'Kategori', type: 'kategori' },
     { h: 'Keterangan' },
     { h: 'Jumlah Pengeluaran', type: 'money', right: true }
   ];
@@ -300,7 +322,7 @@ function filterExpenseReport() {
   const footLabel = `Total Pengeluaran (${expenses.length} catatan)`;
   const empty = 'Belum ada data pengeluaran pada rentang ini.';
 
-  setText('spPeriod', sub);
+  setText('spPeriod', `${shortPeriod(from, to)} · ${expenses.length} pengeluaran`);
   renderGenericTable('spTable', cols, rows, empty, {
     label: footLabel, labelSpan: 4, value: rupiah(totalFiltered), valueSpan: 1, valueRight: true
   });
@@ -343,6 +365,10 @@ function filterStockReport() {
   const masuk = moves.filter(m => m.type === 'in').length;
   const keluar = moves.filter(m => m.type === 'out').length;
 
+  // Kartu ringkasan tab Stock
+  setText('stKpiIn', masuk);
+  setText('stKpiOut', keluar);
+
   const cols = [
     { h: 'Tanggal' },
     { h: 'Nama Barang' },
@@ -368,9 +394,9 @@ function filterStockReport() {
   const footValue = `${masuk} pergerakan masuk · ${keluar} pergerakan keluar`;
   const empty = 'Tidak ada pergerakan stok pada periode ini.';
 
-  setText('stPeriod', sub);
+  setText('stPeriod', `${shortPeriod(from, to)} · ${moves.length} catatan`);
   renderGenericTable('stTable', cols, rows, empty, {
-    label: 'Total', labelSpan: 4, value: footValue, valueSpan: 3
+    label: 'Total', labelSpan: 4, value: footValue, valueSpan: 3, valueRight: true
   });
 
   reportExport.stok = {
@@ -402,6 +428,14 @@ function cellContentHTML(col, v) {
   if (col.type === 'jenis') {
     const isOut = String(v).toLowerCase() === 'keluar';
     return `<span class="pill ${isOut ? 'pill-out' : 'pill-in'}">${isOut ? 'Keluar' : 'Masuk'}</span>`;
+  }
+  if (col.type === 'metode' && v && v !== '-') {
+    const cls = { cash: 'pill-cash', qris: 'pill-qris', transfer: 'pill-transfer' }[normalizePaymentName(v)] || 'pill-in';
+    return `<span class="pill ${cls}">${escapeMenuHTML(String(v))}</span>`;
+  }
+  if (col.type === 'kategori' && v && v !== '-') {
+    const slug = String(v).toLowerCase().trim().replace(/\s+/g, '-');
+    return `<span class="cat-badge cat-${escapeMenuHTML(slug)}">${escapeMenuHTML(String(v))}</span>`;
   }
   return escapeMenuHTML(String(fmtCellValue(col, v)));
 }
