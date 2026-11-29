@@ -13,8 +13,8 @@
      data-recipe-url="{{ url('/menu') }}">
 
 
-    <div class="panel">
-        
+    <div class="panel menu-card">
+
         <div class="menu-header">
             <div class="menu-header-left">
                 <h3>Daftar Menu</h3>
@@ -34,11 +34,12 @@
             <button type="button"
                     class="btn btn-primary btn-compact"
                     onclick="openMenuModal()">
-                + Tambah Menu
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                Tambah Menu
             </button>
         </div>
 
-        <div id="menuMessage" style="margin:12px 0;"></div>
+        <div id="menuMessage"></div>
 
         <div class="menu-table-responsive" style="overflow-x:auto; -webkit-overflow-scrolling:touch; width:100%;">
             <table class="menu-table">
@@ -307,239 +308,92 @@
 </div>
 
 <style>
-/* Header Kelola Menu & Filter Kategori */
-.menu-page .menu-header {
-    display: flex;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    margin-bottom: 18px;
-    flex-wrap: wrap;
-}
+/* Kartu & header */
+.menu-page .menu-card{padding:0 0 12px;border:0;border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(20,50,35,.06),0 12px 32px rgba(20,50,35,.06)}
+.menu-page .menu-header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 20px}
+.menu-header-left{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.menu-page .menu-header-left h3{margin:0;padding:0;border:0;font-size:16px;font-weight:800;color:#17231c}
+.category-filter-wrap{display:inline-flex;align-items:center;gap:8px}
+.category-filter-wrap .filter-label{margin:0;font-size:13px;font-weight:500;color:#617068;white-space:nowrap}
+.category-filter-select{min-width:170px;height:36px;padding:0 10px;border:1px solid #cfded5;border-radius:8px;background:#fff;color:#17231c;font-family:inherit;font-size:13px;cursor:pointer}
+.category-filter-select:focus{outline:2px solid rgba(31,92,58,.35);outline-offset:1px}
+.menu-page .menu-header > .btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:0;border-radius:8px;background:#1f5c3a;color:#fff;font-size:13px;font-weight:700}
+.menu-header > .btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#menuMessage:not(:empty){margin:0 20px 12px}
 
-.menu-header-left {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    flex-wrap: wrap;
-}
+/* Tabel: tiap baris memakai kolom yang sama */
+.menu-page .menu-table{display:block;width:100%;min-width:800px;margin:0;border:0;border-collapse:collapse;font-size:13px}
+.menu-table colgroup{display:none}
+.menu-page .menu-table thead,.menu-page .menu-table tbody{display:block}
+.menu-page .menu-table tr{display:grid;grid-template-columns:40px 92px 170px 96px 96px 172px;justify-content:space-between;align-items:center;column-gap:8px;background:transparent}
+.menu-page .menu-table th,.menu-page .menu-table td{display:block;min-width:0;padding:0;border:0;background:transparent;text-align:center}
+.menu-page .menu-table thead tr{height:42px;margin:0 12px 4px;padding:0 28px;border-radius:10px;background:#eef6f1;box-shadow:inset 0 0 0 1px #bfdacb}
+.menu-page .menu-table th{color:#12452a;font-size:14px;font-weight:800;text-transform:none;letter-spacing:0;white-space:nowrap}
+.menu-page .menu-table tbody tr{min-height:58px;padding:0 40px}
+.menu-page .menu-table tbody tr + tr{border-top:1px solid #edf1ee}
+.menu-page .menu-table th.col-nama,.menu-page .menu-table td.col-nama{text-align:left}
+.menu-page .menu-table td.col-foto img{display:block;width:40px;height:40px;margin:0 auto;border:0;border-radius:10px;object-fit:cover;background:#eef3ef}
+.menu-page .menu-table td.col-kode{overflow:hidden;color:#617068;white-space:nowrap;text-overflow:ellipsis}
+.menu-page .menu-table td.col-nama{color:#17231c;font-weight:700;line-height:1.4;overflow-wrap:break-word}
+.menu-page .menu-table td.col-kategori > *{display:inline-block;padding:4px 10px;border-radius:20px;background:#e4f1e9;color:#1f5c3a;font-size:11px;font-weight:700;white-space:nowrap}
+.menu-page .menu-table td.col-kategori[data-kategori="minuman"] > *{background:#e3eefb;color:#1b4f8a}
+.menu-page .menu-table td.col-kategori[data-kategori="camilan"] > *{background:#f8ecdf;color:#804812}
+.menu-page .menu-table td.col-harga{color:#1f5c3a;font-weight:800;white-space:nowrap}
+/* Baris "Memuat data" / kosong */
+.menu-page .menu-table tbody tr > td[colspan]{grid-column:1 / -1;padding:20px;text-align:center}
 
-.menu-header-left h3 {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 700;
-    color: var(--ink, #1e293b);
-}
+/* Tombol aksi */
+.menu-page .menu-table td.col-aksi,.menu-page .menu-table .row-actions{display:flex;justify-content:flex-end;align-items:center;flex-wrap:nowrap;gap:8px;white-space:nowrap}
+.menu-page .menu-table .col-aksi button{display:inline-flex;flex:none;align-items:center;justify-content:center;width:34px;height:34px;margin:0;padding:0;border:1px solid #d8e0db;border-radius:8px;background:#fff;color:#26332c;font-family:inherit;font-size:0;cursor:pointer}
+.menu-page .menu-table .col-aksi button:hover{background:#f4f7f5;border-color:#b9c8bf}
+.menu-page .menu-table .col-aksi button.btn-recipe{width:88px;color:#4b5a52;font-size:12px;font-weight:700}
+/* Ubah & Hapus tampil sebagai ikon (SVG dipasang oleh skrip di bawah) */
+.menu-page #menuBody button.pg-ikon{display:inline-flex !important;flex:none;align-items:center;justify-content:center;width:34px !important;height:34px !important;padding:0 !important;border:1px solid #d8e0db;border-radius:8px;background:#fff;color:#26332c !important;font-size:0 !important;cursor:pointer}
+.menu-page #menuBody button.pg-ikon::before{content:none !important}
+.menu-page #menuBody button.pg-ikon svg{display:block !important;width:16px !important;height:16px !important;fill:none !important;stroke:currentColor !important;stroke-width:2 !important;stroke-linecap:round;stroke-linejoin:round;opacity:1 !important;visibility:visible !important;pointer-events:none}
+.menu-page #menuBody button.pg-ikon.pg-hapus{color:#aa2e24 !important}
+.menu-page #menuBody button.pg-ikon.pg-hapus:hover{background:#fff5f4;border-color:#f3d5d1}
 
-.category-filter-wrap {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-}
+#btnSaveRecipe:disabled{opacity:.55;cursor:not-allowed;background:#94a3b8 !important;border-color:#94a3b8 !important}
 
-.category-filter-wrap .filter-label {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--muted, #64748b);
-    margin: 0;
-    white-space: nowrap;
-}
-
-.category-filter-select {
-    padding: 7px 12px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--ink, #1e293b);
-    background-color: #fff;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
-    outline: none;
-    cursor: pointer;
-    transition: border-color 0.15s, box-shadow 0.15s;
-    min-width: 160px;
-}
-
-.category-filter-select:hover {
-    border-color: #94a3b8;
-}
-
-.category-filter-select:focus {
-    border-color: var(--brand, #3E7A52);
-    box-shadow: 0 0 0 2px rgba(62, 122, 82, 0.2);
-}
-
-/* Tabel Kelola Menu */
-.menu-table {
-    width: 100%;
-    min-width: 860px;
-    table-layout: fixed;
-    border-collapse: collapse;
-    font-size: 13.5px;
-}
-.menu-table th,
-.menu-table td {
-    padding: 12px 14px;
-    vertical-align: middle;
-    border-bottom: 1px solid var(--line, #e2e8f0);
-    box-sizing: border-box;
-}
-.menu-table th {
-    background: #F3F7F4;
-    color: var(--muted, #64748b);
-    font-weight: 600;
-    font-size: 12.5px;
-    border-bottom: 2px solid var(--line, #d5ded8);
-}
-
-/* 1. Foto: 9% - Lebar tetap, posisi tengah */
-.menu-page .menu-table th.col-foto,
-.menu-page .menu-table td.col-foto,
-.menu-table .col-foto {
-    width: 9% !important;
-    text-align: center !important;
-    padding: 8px 6px;
-}
-.menu-table td.col-foto img {
-    display: inline-block;
-    vertical-align: middle;
-    width: 52px;
-    height: 44px;
-    object-fit: cover;
-    border-radius: 8px;
-    border: 1px solid #e2e8f0;
-}
-
-/* 2. Kode: 12% - Rata kiri sejajar header */
-.menu-page .menu-table th.col-kode,
-.menu-page .menu-table td.col-kode,
-.menu-table .col-kode {
-    width: 12% !important;
-    text-align: left !important;
-    font-weight: 500;
-    color: #475569;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* 3. Nama: 26% - Rata kiri sejajar header, tidak menyerap ruang berlebih, teks panjang wrap secara wajar */
-.menu-page .menu-table th.col-nama,
-.menu-page .menu-table td.col-nama,
-.menu-table .col-nama {
-    width: 26% !important;
-    text-align: left !important;
-    font-weight: 600;
-    color: var(--ink, #1e293b);
-}
-.menu-page .menu-table td.col-nama,
-.menu-table td.col-nama {
-    white-space: normal !important;
-    word-break: break-word;
-    overflow-wrap: break-word;
-    line-height: 1.4;
-}
-
-/* 4. Kategori: 15% - Rata kiri sejajar header */
-.menu-page .menu-table th.col-kategori,
-.menu-page .menu-table td.col-kategori,
-.menu-table .col-kategori {
-    width: 15% !important;
-    text-align: left !important;
-    white-space: nowrap;
-}
-
-/* 5. Harga: 15% - Rata kiri sejajar header, ada jarak visual cukup sebelum Aksi */
-.menu-page .menu-table th.col-harga,
-.menu-page .menu-table td.col-harga,
-.menu-table .col-harga {
-    width: 15% !important;
-    text-align: left !important;
-    font-weight: 700;
-    color: var(--brand, #3E7A52);
-    padding-right: 28px !important;
-    white-space: nowrap;
-}
-
-/* 6. Aksi: 23% - Rata kiri sejajar header, tombol aksi tersusun horizontal */
-.menu-page .menu-table th.col-aksi,
-.menu-page .menu-table td.col-aksi,
-.menu-table .col-aksi {
-    width: 23% !important;
-    text-align: left !important;
-    white-space: nowrap !important;
-    padding: 10px 10px;
-}
-
-.menu-table .row-actions {
-    display: inline-flex;
-    align-items: center;
-    flex-wrap: nowrap;
-    gap: 6px;
-    white-space: nowrap !important;
-    text-align: left !important;
-}
-.menu-table .row-actions button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 6px 11px;
-    font-size: 12px;
-    font-weight: 500;
-    border-radius: 6px;
-    border: 1px solid #d5ded8;
-    background: white;
-    cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
-    margin: 0;
-    vertical-align: middle;
-    white-space: nowrap !important;
-    flex-shrink: 0;
-}
-.menu-table .row-actions button:hover {
-    background: #f8fafc;
-    border-color: #cbd5e1;
-}
-.menu-table .row-actions button.btn-recipe {
-    color: #1d4ed8;
-    border: 1px solid #bfdbfe;
-    background: #eff6ff;
-}
-.menu-table .row-actions button.btn-recipe:hover {
-    background: #dbeafe;
-    border-color: #3b82f6;
-    color: #1e40af;
-}
-.menu-table .row-actions button.del {
-    color: #dc2626;
-    border-color: #fecaca;
-    background: #fff5f5;
-}
-.menu-table .row-actions button.del:hover {
-    background: #fee2e2;
-    border-color: #ef4444;
-}
-
-#btnSaveRecipe:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-    background: #94a3b8 !important;
-    border-color: #94a3b8 !important;
-}
-
-@media (max-width: 640px) {
-    .menu-header-left {
-        width: 100%;
-        justify-content: space-between;
-    }
-    .category-filter-wrap {
-        flex: 1;
-        justify-content: flex-end;
-    }
-    .category-filter-select {
-        min-width: 140px;
-    }
+@media (max-width:640px){
+  .menu-header-left{width:100%;justify-content:space-between}
+  .category-filter-wrap{flex:1;justify-content:flex-end}
+  .category-filter-select{min-width:140px}
 }
 </style>
+
+<script>
+// Ikon tombol aksi + warna badge kategori, diterapkan setiap tabel digambar ulang
+(function () {
+    const body = document.getElementById('menuBody');
+    if (!body) return;
+
+    const ikon = {
+        ubah:  'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+        hapus: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13'
+    };
+
+    function hias() {
+        body.querySelectorAll('td.col-kategori').forEach(td => {
+            td.dataset.kategori = td.textContent.trim().toLowerCase();
+        });
+
+        body.querySelectorAll('button').forEach(btn => {
+            const label = btn.textContent.trim();
+            const jenis = label.toLowerCase();
+            if (!ikon[jenis]) return; // tombol lain, atau sudah berikon
+
+            btn.classList.add('pg-ikon', 'pg-' + jenis);
+            btn.title = label;
+            btn.setAttribute('aria-label', label);
+            btn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="' + ikon[jenis] + '"/></svg>';
+        });
+    }
+
+    new MutationObserver(hias).observe(body, { childList: true, subtree: true });
+    hias();
+})();
+</script>
 
 @endsection

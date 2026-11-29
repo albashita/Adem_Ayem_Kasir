@@ -19,39 +19,87 @@
     </div>
   @endif
 
-  <div class="panel">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--line);">
-      <h3 style="margin:0;padding:0;border:0;">Daftar Pengguna</h3>
-      <button type="button" class="btn btn-primary btn-compact" onclick="openTambahPengguna()">Tambah Pengguna</button>
+  <style>
+    .pg-card{padding:0;overflow:hidden;border:0;border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(20,50,35,.06),0 12px 32px rgba(20,50,35,.06)}
+    .pg-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px}
+    .pg-card .pg-head h3{margin:0;padding:0;border:0;font-size:16px;font-weight:800}
+    .pg-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;border-radius:8px;font-family:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer}
+    .pg-btn svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    .pg-add{height:36px;padding:0 14px;border:0;background:#1f5c3a;color:#fff;font-size:13px}
+    .pg-edit{width:82px;border:1px solid #cfded5;background:#fff;color:#1f5c3a}
+    .pg-del{width:82px;border:1px solid #f3d5d1;background:#fff5f4;color:#aa2e24}
+    .pg-btn:hover{filter:brightness(.95)}
+
+    .pg-scroll{overflow-x:auto;padding-bottom:14px}
+    .pg-card table{display:block;width:100%;min-width:720px;margin:0;border:0;border-collapse:collapse}
+    .pg-card thead,.pg-card tbody{display:block}
+    .pg-card tr{display:grid;grid-template-columns:88px 72px 60px 172px;justify-content:space-between;align-items:center;column-gap:16px}
+    .pg-card th,.pg-card td{display:block;padding:0;border:0;background:transparent;text-align:center;white-space:nowrap}
+    .pg-card thead tr{height:42px;margin:0 12px 4px;padding:0 28px;border-radius:10px;background:#eef6f1;box-shadow:inset 0 0 0 1px #bfdacb}
+    .pg-card th{justify-self:center;color:#12452a;font-size:14px;font-weight:800;text-transform:none;letter-spacing:0}
+    .pg-card tbody tr{height:58px;padding:0 40px}
+    .pg-card tbody tr + tr{border-top:1px solid #edf1ee}
+    .pg-card tbody td{justify-self:center;font-size:13px}
+
+    .pg-card tbody td.pg-name{justify-self:start;display:flex;align-items:center;gap:10px;width:200px;text-align:left;color:#17231c;font-size:13px;font-weight:700}
+    .pg-name span:last-child{overflow:hidden;text-overflow:ellipsis}
+    .pg-avatar{display:flex;flex:none;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:#e4efe8;color:#1f5c3a;font-size:13px;font-weight:800}
+    .pg-card tbody td.pg-user{color:#617068}
+    .pg-role{display:inline-block;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700}
+    .pg-role-owner{background:#efe7f8;color:#573083}
+    .pg-role-admin{background:#e3eefb;color:#1b4f8a}
+    .pg-role-kasir{background:#f8ecdf;color:#804812}
+    .pg-card tbody td.pg-actions{display:flex;justify-content:center;gap:8px}
+    .pg-card tbody tr.pg-empty-row{display:block;height:auto;padding:32px 24px}
+  </style>
+
+  <div class="panel pg-card">
+    <div class="pg-head">
+      <h3>Daftar Pengguna</h3>
+      <button type="button" class="pg-btn pg-add" onclick="openTambahPengguna()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Tambah Pengguna
+      </button>
     </div>
 
-    <table>
-      <thead><tr><th>Nama</th><th>Username</th><th>Role</th><th>Aksi</th></tr></thead>
-      <tbody>
-        @forelse($users as $u)
-          <tr>
-            <td>{{ $u->name }}</td>
-            <td>{{ $u->username }}</td>
-            <td><span class="tag tag-{{ ['owner'=>'superadmin','admin'=>'administrator','kasir'=>'kasir'][$u->role] ?? 'kasir' }}">{{ ucfirst($u->role) }}</span></td>
-            <td class="row-actions">
-              <button type="button"
-                      data-id="{{ $u->id_user }}"
-                      data-name="{{ $u->name }}"
-                      data-username="{{ $u->username }}"
-                      data-role="{{ $u->role }}"
-                      onclick="openUbahPengguna(this)">Ubah</button>
+    <div class="pg-scroll">
+      <table>
+        <thead><tr><th>Nama</th><th>Username</th><th>Role</th><th>Aksi</th></tr></thead>
+        <tbody>
+          @forelse($users as $u)
+            <tr>
+              <td class="pg-name">
+                <span class="pg-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($u->name, 0, 1)) }}</span>
+                <span title="{{ $u->name }}">{{ $u->name }}</span>
+              </td>
+              <td class="pg-user">{{ $u->username }}</td>
+              <td><span class="pg-role pg-role-{{ in_array($u->role, ['owner', 'admin', 'kasir']) ? $u->role : 'kasir' }}">{{ ucfirst($u->role) }}</span></td>
+              <td class="pg-actions">
+                <button type="button" class="pg-btn pg-edit"
+                        data-id="{{ $u->id_user }}"
+                        data-name="{{ $u->name }}"
+                        data-username="{{ $u->username }}"
+                        data-role="{{ $u->role }}"
+                        onclick="openUbahPengguna(this)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>
+                  Ubah
+                </button>
 
-              <button type="button" class="del"
-                      data-id="{{ $u->id_user }}"
-                      data-name="{{ $u->name }}"
-                      onclick="openHapusPengguna(this)">Hapus</button>
-            </td>
-          </tr>
-        @empty
-          <tr><td colspan="4" class="empty">Belum ada pengguna</td></tr>
-        @endforelse
-      </tbody>
-    </table>
+                <button type="button" class="pg-btn pg-del"
+                        data-id="{{ $u->id_user }}"
+                        data-name="{{ $u->name }}"
+                        onclick="openHapusPengguna(this)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
+                  Hapus
+                </button>
+              </td>
+            </tr>
+          @empty
+            <tr class="pg-empty-row"><td colspan="4" class="empty">Belum ada pengguna</td></tr>
+          @endforelse
+        </tbody>
+      </table>
+    </div>
   </div>
 
   {{-- Modal Tambah / Ubah Pengguna --}}

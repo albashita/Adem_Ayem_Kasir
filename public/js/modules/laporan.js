@@ -20,6 +20,13 @@ function fmtDay(iso) {
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
+// "2026-11-29 05:28" / "2026-11-29T05:28:00" -> "29/11/2026 05:28"
+function fmtDateTime(v) {
+  if (!v) return '-';
+  const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+  return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}` : String(v);
+}
+
 function periodText(from, to) {
   return `Periode ${from ? fmtDay(from) : 'awal'} – ${to ? fmtDay(to) : 'sekarang'}`;
 }
@@ -76,7 +83,7 @@ let reportBackendData = {
 
 const REPORT_TABS = ['stok', 'pemasukan', 'pengeluaran'];
 const reportExport = {};
-let activeReportTab = 'pemasukan';
+let activeReportTab = 'stok';
 
 const ROLE_TABS = {
   superadmin:    ['stok', 'pemasukan', 'pengeluaran'],
@@ -374,13 +381,13 @@ function filterStockReport() {
     { h: 'Nama Barang' },
     { h: 'Satuan' },
     { h: 'Jenis', type: 'jenis' },
-    { h: 'Jumlah', right: true },
+    { h: 'Jumlah' },
     { h: 'Keterangan' },
     { h: 'Petugas' }
   ];
 
   const rows = moves.map(m => [
-    m.date ? m.date.slice(0, 16).replace('T', ' ') : '-',
+    fmtDateTime(m.date),
     m.item_name || '-',
     m.unit || '-',
     m.type === 'in' ? 'Masuk' : 'Keluar',
@@ -425,18 +432,6 @@ function fmtCellValue(col, v) {
 }
 
 function cellContentHTML(col, v) {
-  if (col.type === 'jenis') {
-    const isOut = String(v).toLowerCase() === 'keluar';
-    return `<span class="pill ${isOut ? 'pill-out' : 'pill-in'}">${isOut ? 'Keluar' : 'Masuk'}</span>`;
-  }
-  if (col.type === 'metode' && v && v !== '-') {
-    const cls = { cash: 'pill-cash', qris: 'pill-qris', transfer: 'pill-transfer' }[normalizePaymentName(v)] || 'pill-in';
-    return `<span class="pill ${cls}">${escapeMenuHTML(String(v))}</span>`;
-  }
-  if (col.type === 'kategori' && v && v !== '-') {
-    const slug = String(v).toLowerCase().trim().replace(/\s+/g, '-');
-    return `<span class="cat-badge cat-${escapeMenuHTML(slug)}">${escapeMenuHTML(String(v))}</span>`;
-  }
   return escapeMenuHTML(String(fmtCellValue(col, v)));
 }
 
@@ -595,8 +590,9 @@ function initReportPage() {
     if (el) el.value = '';
   });
 
-  const first = allowedTabs().includes('pemasukan') ? 'pemasukan' : allowedTabs()[0];
+  const first = allowedTabs()[0];   // urutan tab: Stock, Pemasukan, Pengeluaran
   applyRoleTabs();
+  activeReportTab = first;
   switchReportTab(first);
   fetchReportData();
 }
@@ -610,6 +606,12 @@ window.filterStockReport = filterStockReport;
 window.resetReportFilters = resetReportFilters;
 window.exportReportPdf = exportReportPdf;
 window.exportReportExcel = exportReportExcel;
+
+// Tombol ekspor di baris tab: selalu mengikuti tab yang sedang dibuka
+function exportActiveReportPdf()   { exportReportPdf(activeReportTab); }
+function exportActiveReportExcel() { exportReportExcel(activeReportTab); }
+window.exportActiveReportPdf = exportActiveReportPdf;
+window.exportActiveReportExcel = exportActiveReportExcel;
 window.syncDateToPengeluaran = syncDateToPengeluaran;
 window.syncDateToPemasukan = syncDateToPemasukan;
 window.initReportPage = initReportPage;
