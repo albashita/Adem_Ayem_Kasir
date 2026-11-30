@@ -170,11 +170,144 @@ class OrderController extends Controller
                 'role' => $o->user->peran,
             ] : null,
             'items'          => $o->items->map(fn ($i) => [
-                'name'  => $i->menu?->nama_menu ?? '-',
-                'qty'   => $i->jumlah,
-                'price' => $i->harga,
+                'menu_id' => $i->menu_id_menu,   // dipakai fitur Edit pesanan
+                'name'    => $i->menu?->nama_menu ?? '-',
+                'qty'     => $i->jumlah,
+                'price'   => $i->harga,
             ])->values(),
         ])->values());
+    }
+
+    /**
+     * Daftar menu untuk dropdown "Tambah menu" di modal Edit pesanan.
+     * Route: GET /riwayat/menu-options (riwayat.menu-options)
+     */
+    public function menuOptions()
+    {
+        $menus = Menu::orderBy('nama_menu')
+            ->get(['id_menu', 'nama_menu', 'harga'])
+            ->map(fn ($m) => [
+                'id'    => $m->id_menu,
+                'name'  => $m->nama_menu,
+                'price' => (int) $m->harga,
+            ])
+            ->values();
+
+        return response()->json($menus);
+    }
+
+    /**
+     * Ubah daftar menu pada pesanan yang belum dibayar.
+     * Route: PUT /riwayat/{id}/items (riwayat.items)
+     *
+     * Stok tidak diubah di sini karena stok baru dikurangi saat pembayaran (pay()).
+     */
+    public function updateItems(Request $request, $id)
+    {
+        $data = $request->validate([
+            'items'           => 'required|array|min:1',
+            'items.*.menu_id' => 'required|integer|exists:menu,id_menu',
+            'items.*.qty'     => 'required|integer|min:1|max:99',
+        ]);
+
+        // Gabungkan menu yang sama supaya tidak terduplikasi
+        $merged = [];
+        foreach ($data['items'] as $row) {
+            $mid = (int) $row['menu_id'];
+            $merged[$mid] = ($merged[$mid] ?? 0) + (int) $row['qty'];
+        }
+
+        $menus = Menu::with(['category', 'ingredients.stockItem'])
+            ->whereIn('id_menu', array_keys($merged))
+            ->get()
+            ->keyBy('id_menu');
+
+        // Validasi bahan baku (aturan sama seperti saat pesanan dibuat)
+        $stockRequirements = [];
+        foreach ($merged as $menuId => $qty) {
+            $menu = $menus->get($menuId);
+            if (! $menu || $menu->ingredients->isEmpty()) {
+                continue;
+            }
+
+            foreach ($menu->ingredients as $ingredient) {
+                $stockItem = $ingredient->stockItem;
+                if (! $stockItem || ! $stockItem->status_aktif) {
+                    $itemName = $stockItem ? $stockItem->nama_barang : 'Bahan baku';
+                    return response()->json([
+                        'message' => "Bahan baku '{$itemName}' sedang nonaktif, menu '{$menu->nama_menu}' tidak dapat dipesan.",
+                    ], 422);
+                }
+
+                $stockId = $ingredient->stok_barang_id_stok_barang;
+                if (! isset($stockRequirements[$stockId])) {
+                    $stockRequirements[$stockId] = [
+                        'name'          => $stockItem->nama_barang,
+                        'unit'          => $stockItem->satuan,
+                        'current_stock' => (float) $stockItem->stok_saat_ini,
+                        'needed'        => 0.0,
+                    ];
+                }
+                $stockRequirements[$stockId]['needed'] += (float) $ingredient->jumlah_dibutuhkan * $qty;
+            }
+        }
+
+        foreach ($stockRequirements as $info) {
+            if ($info['current_stock'] < $info['needed']) {
+                return response()->json([
+                    'message' => "Stok bahan baku '{$info['name']}' tidak mencukupi. Tersedia: {$info['current_stock']} {$info['unit']}, dibutuhkan: {$info['needed']} {$info['unit']}.",
+                ], 422);
+            }
+        }
+
+        $result = DB::transaction(function () use ($id, $merged, $menus) {
+            $order = Order::lockForUpdate()->findOrFail($id);
+
+            if ($order->status !== 'ditunda') {
+                return [
+                    'ok'      => false,
+                    'message' => 'Hanya pesanan yang belum dibayar yang dapat diubah.',
+                ];
+            }
+
+            $subtotal = 0;
+            $rows     = [];
+            foreach ($merged as $menuId => $qty) {
+                $menu = $menus[$menuId];
+                $line = $menu->harga * $qty;
+                $subtotal += $line;
+                $rows[] = [
+                    'jumlah'       => $qty,
+                    'harga'        => $menu->harga,   // harga selalu dari database
+                    'subtotal'     => $line,
+                    'menu_id_menu' => $menu->id_menu,
+                ];
+            }
+
+            $discount  = min((int) $order->diskon, $subtotal);
+            $tax       = 0;
+            $total     = $subtotal - $discount;
+            $allDrinks = $menus->every(fn ($m) => strtolower($m->category?->nama ?? '') === 'minuman');
+
+            $order->items()->delete();
+            $order->items()->createMany($rows);
+
+            $order->update([
+                'subtotal'      => $subtotal,
+                'diskon'        => $discount,
+                'tax'           => $tax,
+                'total'         => $total,
+                'jenis_pesanan' => $allDrinks ? 'minuman' : 'makanan',
+            ]);
+
+            return ['ok' => true, 'message' => 'Pesanan berhasil diperbarui.'];
+        });
+
+        if (! $result['ok']) {
+            return response()->json(['message' => $result['message']], 422);
+        }
+
+        return response()->json(['message' => $result['message']]);
     }
 
     /**
@@ -248,16 +381,16 @@ class OrderController extends Controller
 
                 // Kurangi stok dan catat pergerakan
                 foreach ($stockRequirements as $stockId => $neededQty) {
-                    $stockItem  = $stockItems->get($stockId);
-                    $deductQty  = (int) ceil($neededQty);
+                    $stockItem = $stockItems->get($stockId);
+                    $deductQty = (int) ceil($neededQty);
 
                     $stockItem->decrement('stok_saat_ini', $deductQty);
 
                     StockMovement::create([
-                        'jenis_pergerakan'          => 'keluar',
-                        'jumlah'                    => $deductQty,
-                        'sumber'                    => 'other',
-                        'deskripsi'                 => "Penjualan: {$order->nomor_invoice}",
+                        'jenis_pergerakan'           => 'keluar',
+                        'jumlah'                     => $deductQty,
+                        'sumber'                     => 'other',
+                        'deskripsi'                  => "Penjualan: {$order->nomor_invoice}",
                         'pengguna_id_pengguna'       => Auth::id() ?: $order->pengguna_id_pengguna,
                         'stok_barang_id_stok_barang' => $stockId,
                     ]);
@@ -266,10 +399,10 @@ class OrderController extends Controller
 
             // Catat pembayaran
             Payment::create([
-                'metode_pembayaran' => $data['payment_method'],
-                'nominal'           => $order->total,
+                'metode_pembayaran'  => $data['payment_method'],
+                'nominal'            => $order->total,
                 'tanggal_pembayaran' => now(),
-                'nomor_referensi'   => $data['reference_number'] ?? null,
+                'nomor_referensi'    => $data['reference_number'] ?? null,
                 'pesanan_id_pesanan' => $order->id_pesanan,
             ]);
 
@@ -334,10 +467,10 @@ class OrderController extends Controller
                     $stockItem->increment('stok_saat_ini', $m->jumlah);
 
                     StockMovement::create([
-                        'jenis_pergerakan'          => 'masuk',
-                        'jumlah'                    => $m->jumlah,
-                        'sumber'                    => 'other',
-                        'deskripsi'                 => "Pembatalan: {$order->nomor_invoice}",
+                        'jenis_pergerakan'           => 'masuk',
+                        'jumlah'                     => $m->jumlah,
+                        'sumber'                     => 'other',
+                        'deskripsi'                  => "Pembatalan: {$order->nomor_invoice}",
                         'pengguna_id_pengguna'       => Auth::id(),
                         'stok_barang_id_stok_barang' => $stockItem->id_stok_barang,
                     ]);

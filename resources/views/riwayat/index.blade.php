@@ -6,6 +6,7 @@
 @section('content')
 <div class="panel" id="riwayatPage"
      data-list-url="{{ route('riwayat.data', [], false) }}"
+     data-menu-url="{{ route('riwayat.menu-options', [], false) }}"
      data-pay-url="{{ url('/riwayat', [], false) }}">
   <div class="panel-header-row">
     <h3>Transaksi Pembayaran</h3>
@@ -169,6 +170,40 @@
       <button type="button" class="btn btn-outline" style="flex:1;" onclick="closePaymentModal()">Batal</button>
       <button type="button" class="btn btn-primary" id="payConfirmBtn" style="flex:2;" onclick="confirmPayOrder()">
         Konfirmasi & Cetak Struk
+      </button>
+    </div>
+  </div>
+</div>
+
+{{-- Modal Edit Pesanan (yang belum dibayar) --}}
+<div id="editOrderModal" class="modal-overlay" style="display:none;" onclick="if(event.target === this) closeEditOrder()">
+  <div class="modal-box" style="max-width:480px;">
+    <div class="modal-close" onclick="closeEditOrder()">✕</div>
+
+    <h3 style="margin:0 0 4px;">Ubah Menu Pesanan</h3>
+    <div id="editOrderInfo" style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:10px;"></div>
+
+    <div id="editItemList" style="max-height:260px;overflow-y:auto;"></div>
+
+    <div class="field" style="margin-top:12px;">
+      <label for="editAddMenu">Tambah menu</label>
+      <select id="editAddMenu" onchange="addEditItem(this.value)"
+              style="width:100%;padding:9px 12px;border:1px solid #d5ded8;border-radius:8px;background:white;">
+        <option value="">+ Tambah menu...</option>
+      </select>
+    </div>
+
+    <div class="change-box" style="margin:12px 0;">
+      <span>Total Baru</span>
+      <b id="editOrderTotal">Rp 0</b>
+    </div>
+
+    <div class="error-msg" id="editOrderError" style="margin-bottom:10px;"></div>
+
+    <div class="form-row" style="gap:10px;">
+      <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeEditOrder()">Batal</button>
+      <button type="button" class="btn btn-primary" id="editConfirmBtn" style="flex:2;" onclick="confirmEditOrder()">
+        Simpan Perubahan
       </button>
     </div>
   </div>

@@ -1,7 +1,8 @@
 /**
  * Adem Ayem - Riwayat Transaksi & Pembayaran Module
  * Mengelola filter transaksi, rincian pembayaran, pengurangan stok otomatis di backend,
- * pembatalan pesanan yang sudah dibayar, dan pencetakan struk transaksi.
+ * pengeditan menu pesanan yang belum dibayar, pembatalan pesanan yang sudah dibayar,
+ * dan pencetakan struk transaksi.
  */
 
 let histOrders = [];
@@ -36,6 +37,11 @@ const CANCEL_REASON_LABEL = {
 };
 
 let cancelingOrder = null;
+
+// State untuk edit pesanan yang belum dibayar
+let editingOrder = null;
+let editItems = [];
+let menuOptions = null;
 
 // Helper modal alert
 function triggerHistAlert(message, title = 'Perhatian') {
@@ -227,7 +233,10 @@ function renderHistory() {
              <button class="btn btn-outline btn-compact" onclick="showOrderReceipt(${o.id})" title="Lihat struk pembayaran">Struk</button>
              <button class="btn btn-compact" style="background:#fff5f5;border:1px solid #fca5a5;color:#dc2626;" onclick="openCancelOrder(${o.id})" title="Batalkan pesanan ini">Batalkan</button>
            </div>`
-        : `<button class="btn btn-primary btn-compact" onclick="openPayOrder(${o.id})" title="Proses pembayaran pesanan ini">Bayar</button>`;
+        : `<div style="display:flex;gap:6px;justify-content:center;">
+             <button class="btn btn-outline btn-compact" onclick="openEditOrder(${o.id})" title="Ubah menu pesanan">Edit</button>
+             <button class="btn btn-primary btn-compact" onclick="openPayOrder(${o.id})" title="Proses pembayaran pesanan ini">Bayar</button>
+           </div>`;
 
     const dateFormatted = new Date(o.date).toLocaleDateString('id-ID', {
       day: 'numeric',
@@ -277,6 +286,147 @@ function showOrderReceipt(id) {
   if (!o) return;
   lastTrx = histToTrx(o);
   openReceiptModal(lastTrx);
+}
+
+// ─── Edit menu pesanan yang belum dibayar ────────────────────────────────────
+// Asumsi struktur item: { menu_id | id, name | menu_name, price, qty | quantity }.
+// Kalau nama field di backend kamu berbeda, sesuaikan di normItem().
+function normItem(it) {
+  return {
+    menu_id: it.menu_id ?? it.id,
+    name: it.name || it.menu_name || '-',
+    price: Number(it.price) || 0,
+    qty: Number(it.qty ?? it.quantity) || 1
+  };
+}
+
+async function loadMenuOptions() {
+  if (menuOptions) return menuOptions;
+  const page = document.getElementById('riwayatPage');
+  const url = page?.dataset.menuUrl || '/riwayat/menu-options';
+  const res = await fetch(url, {
+    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+  });
+  if (!res.ok) throw new Error('Gagal memuat daftar menu.');
+  const data = await res.json();
+  menuOptions = Array.isArray(data) ? data : (data.data || []);
+  return menuOptions;
+}
+
+async function openEditOrder(id) {
+  editingOrder = histOrders.find(o => o.id === id);
+  if (!editingOrder || editingOrder.status !== 'ditunda') return;
+
+  editItems = (editingOrder.items || []).map(normItem);
+  document.getElementById('editOrderInfo').textContent =
+    `${editingOrder.no} · ${editingOrder.customer || 'Umum'}`;
+  document.getElementById('editOrderError').textContent = '';
+  renderEditItems();
+  document.getElementById('editOrderModal').style.display = 'flex';
+
+  try {
+    const menus = await loadMenuOptions();
+    const sel = document.getElementById('editAddMenu');
+    sel.innerHTML = '<option value="">+ Tambah menu...</option>' +
+      menus.map(m => `<option value="${m.id}">${escapeMenuHTML(m.name)} — ${rupiah(m.price)}</option>`).join('');
+  } catch (e) {
+    document.getElementById('editOrderError').textContent = e.message;
+  }
+}
+
+function closeEditOrder() {
+  document.getElementById('editOrderModal').style.display = 'none';
+  editingOrder = null;
+  editItems = [];
+}
+
+function renderEditItems() {
+  const box = document.getElementById('editItemList');
+  if (!editItems.length) {
+    box.innerHTML = '<div class="empty" style="padding:14px;">Belum ada menu. Tambahkan menu di bawah.</div>';
+  } else {
+    box.innerHTML = editItems.map((it, i) => `
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eef2ef;">
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:600;font-size:13px;">${escapeMenuHTML(it.name)}</div>
+          <div style="font-size:12px;color:var(--muted);">${rupiah(it.price)}</div>
+        </div>
+        <button type="button" class="btn btn-outline btn-compact" onclick="changeEditQty(${i}, -1)">−</button>
+        <b style="min-width:22px;text-align:center;">${it.qty}</b>
+        <button type="button" class="btn btn-outline btn-compact" onclick="changeEditQty(${i}, 1)">+</button>
+        <button type="button" class="btn btn-compact" style="background:#fff5f5;border:1px solid #fca5a5;color:#dc2626;" onclick="removeEditItem(${i})" title="Hapus menu">✕</button>
+      </div>`).join('');
+  }
+  const total = editItems.reduce((s, it) => s + it.price * it.qty, 0);
+  document.getElementById('editOrderTotal').textContent = rupiah(total);
+}
+
+function changeEditQty(i, delta) {
+  if (!editItems[i]) return;
+  editItems[i].qty = Math.max(1, editItems[i].qty + delta);
+  renderEditItems();
+}
+
+function removeEditItem(i) {
+  editItems.splice(i, 1);
+  renderEditItems();
+}
+
+function addEditItem(menuId) {
+  if (!menuId) return;
+  const m = (menuOptions || []).find(x => String(x.id) === String(menuId));
+  if (!m) return;
+  const exist = editItems.find(it => String(it.menu_id) === String(m.id));
+  if (exist) exist.qty += 1;
+  else editItems.push({ menu_id: m.id, name: m.name, price: Number(m.price) || 0, qty: 1 });
+  document.getElementById('editAddMenu').value = '';
+  renderEditItems();
+}
+
+async function confirmEditOrder() {
+  if (!editingOrder) return;
+  const errEl = document.getElementById('editOrderError');
+  const btn = document.getElementById('editConfirmBtn');
+  errEl.textContent = '';
+
+  if (!editItems.length) {
+    errEl.textContent = 'Pesanan minimal berisi 1 menu. Untuk membatalkan pesanan, gunakan fitur pembatalan.';
+    return;
+  }
+
+  btn.disabled = true;
+  try {
+    const page = document.getElementById('riwayatPage');
+    const base = page?.dataset.payUrl || '/riwayat';
+    const res = await fetch(base + '/' + editingOrder.id + '/items', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-CSRF-TOKEN': CSRF_TOKEN,
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: JSON.stringify({
+        items: editItems.map(it => ({ menu_id: it.menu_id, qty: it.qty }))
+      })
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      errEl.textContent = data.errors
+        ? Object.values(data.errors).flat().join('\n')
+        : (data.message || 'Gagal menyimpan perubahan.');
+      return;
+    }
+
+    closeEditOrder();
+    await loadHistory();
+    triggerHistAlert(data.message || 'Pesanan berhasil diperbarui.', 'Berhasil');
+  } catch (e) {
+    errEl.textContent = 'Terjadi kesalahan jaringan: ' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 function openPayOrder(id) {
@@ -490,6 +640,12 @@ window.showOrderReceipt = showOrderReceipt;
 window.openCancelOrder = openCancelOrder;
 window.closeCancelOrder = closeCancelOrder;
 window.confirmCancelOrder = confirmCancelOrder;
+window.openEditOrder = openEditOrder;
+window.closeEditOrder = closeEditOrder;
+window.changeEditQty = changeEditQty;
+window.removeEditItem = removeEditItem;
+window.addEditItem = addEditItem;
+window.confirmEditOrder = confirmEditOrder;
 
 // Cetak struk lewat iframe tersembunyi (khusus printer thermal 58mm)
 document.addEventListener('DOMContentLoaded', function () {

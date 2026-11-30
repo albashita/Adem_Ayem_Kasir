@@ -217,10 +217,14 @@ Route::middleware('auth')->group(function () use ($role) {
             ->name('riwayat.index');
         Route::get('/riwayat/data', [OrderController::class, 'history'])
             ->name('riwayat.data');
+        Route::get('/riwayat/menu-options', [OrderController::class, 'menuOptions'])
+            ->name('riwayat.menu-options');
+        Route::put('/riwayat/{id}/items', [OrderController::class, 'updateItems'])
+            ->name('riwayat.items');
         Route::post('/riwayat/{id}/pay', [OrderController::class, 'pay'])
             ->name('riwayat.pay');
         Route::post('/riwayat/{id}/cancel', [OrderController::class, 'cancel'])
-    ->name('riwayat.cancel');
+            ->name('riwayat.cancel');
     });
 
     // Semua role yang sudah login
