@@ -155,7 +155,7 @@
     <button type="button" class="report-tab" data-tab="pemasukan" onclick="switchReportTab('pemasukan')">Pemasukan</button>
     <button type="button" class="report-tab" data-tab="pengeluaran" onclick="switchReportTab('pengeluaran')">Pengeluaran</button>
     <div class="report-tab-actions">
-      <button type="button" class="btn btn-primary btn-compact" onclick="exportActiveReportPdf()">Cetak PDF</button>
+      <button type="button" class="btn btn-primary btn-compact" onclick="exportActiveReportPdf()">Unduh PDF</button>
       <button type="button" class="btn btn-outline btn-compact" onclick="exportActiveReportExcel()">Unduh Excel</button>
     </div>
   </div>
@@ -256,5 +256,8 @@
 
 {{-- Library Excel (SheetJS) --}}
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+{{-- Library PDF (jsPDF + tabel) --}}
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 
 @endsection

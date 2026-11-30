@@ -21,7 +21,6 @@
     .up { font-size:12px; font-weight:600; color:#1f7a4a; }
     .dn { font-size:12px; font-weight:600; color:#a33b2c; }
     .dash-two { display:grid; grid-template-columns:2fr 1fr; gap:16px; }
-    .dash-three { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
     .dash-half { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
     .dash-ttl { font-size:15px; font-weight:700; margin:0 0 14px; }
     .dash-legend { display:flex; gap:14px; font-size:12px; }
@@ -40,7 +39,17 @@
     .dash-pay { display:flex; flex-direction:column; align-items:center; gap:18px; }
     .dash-pay .legend { width:100%; display:flex; flex-direction:column; gap:12px; font-size:13px; }
     .dash-total { border-top:1px solid #e3eae5; padding-top:10px; display:flex; justify-content:space-between; gap:8px; }
-    @media (max-width:980px) { .dash-two, .dash-three, .dash-half { grid-template-columns:1fr; } }
+    /* susunan dashboard owner/kasir: kiri 60%, kanan 40% */
+    .dash-main { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:16px; }
+    .dash-main > .dash-half { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .dash-main .dash-paycard { display:flex; flex-direction:column; }
+    .dash-main .dash-pay { flex:1; flex-direction:row; flex-wrap:wrap; justify-content:center; align-content:center; gap:20px 32px; padding-bottom:14px; }
+    .dash-main .dash-donut { width:166px; height:166px; }
+    .dash-main .dash-donut div { width:106px; height:106px; }
+    .dash-main .dash-pay .legend { width:auto; flex:1 1 170px; }
+    .dash-main #donutTotal { font-size:13px; }
+    @media (max-width:1150px) { .dash-main { grid-template-columns:minmax(0,1fr); } }
+    @media (max-width:980px) { .dash-two, .dash-half { grid-template-columns:1fr; } .dash-main > .dash-half { grid-template-columns:minmax(0,1fr); } }
     @media (max-width:560px) { .dash-kpis { grid-template-columns:repeat(2,1fr); } .dash-val { font-size:19px; } }
 </style>
 
@@ -61,7 +70,7 @@
 
     <div class="dash-kpis" id="kpis"></div>
 
-    <div class="dash-two">
+    <div class="{{ $isAdmin ? 'dash-two' : 'dash-main' }}">
         <div class="dash-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
                 <h3 class="dash-ttl" style="margin:0">{{ $isAdmin ? 'Pengeluaran 7 hari terakhir' : 'Pemasukan vs pengeluaran (7 hari)' }}</h3>
@@ -70,7 +79,7 @@
             <div id="chart"></div>
         </div>
 
-        <div class="dash-card">
+        <div class="dash-card dash-paycard">
             <h3 class="dash-ttl">{{ $isAdmin ? 'Pengeluaran per kategori' : 'Metode pembayaran' }}</h3>
             <div class="dash-pay">
                 <div class="dash-donut" id="donut" role="img" aria-label="Diagram donat">
@@ -78,19 +87,24 @@
                 </div>
                 <div class="legend" id="donutLegend"></div>
             </div>
+            @unless ($isAdmin)
+            <div id="donutTotal"></div>
+            @endunless
         </div>
+
+        @unless ($isAdmin)
+        <div class="dash-half">
+            <div class="dash-card"><h3 class="dash-ttl">Menu terlaris</h3><div id="bestList"></div></div>
+            <div class="dash-card"><h3 class="dash-ttl">Stok menipis</h3><div id="lowList"></div></div>
+        </div>
+        <div class="dash-card"><h3 class="dash-ttl">Aktivitas terbaru</h3><div id="feedList"></div></div>
+        @endunless
     </div>
 
     @if ($isAdmin)
     <div class="dash-half">
         <div class="dash-card"><h3 class="dash-ttl">Stok menipis</h3><div id="lowList"></div></div>
         <div class="dash-card"><h3 class="dash-ttl">Pergerakan stok terbaru</h3><div id="feedList"></div></div>
-    </div>
-    @else
-    <div class="dash-three">
-        <div class="dash-card"><h3 class="dash-ttl">Menu terlaris</h3><div id="bestList"></div></div>
-        <div class="dash-card"><h3 class="dash-ttl">Stok menipis</h3><div id="lowList"></div></div>
-        <div class="dash-card"><h3 class="dash-ttl">Aktivitas terbaru</h3><div id="feedList"></div></div>
     </div>
     @endif
 </div>
@@ -208,11 +222,15 @@ function renderDonut() {
     $('donutMain').textContent = IS_ADMIN ? compact(sum) : d.trx;
     $('donutSub').textContent = IS_ADMIN ? 'total' : 'transaksi';
 
+    const total = `<div class="dash-total"><b>Total</b><b>${IS_ADMIN ? rp(sum) : d.trx + ' transaksi · ' + rp(sum)}</b></div>`;
+    const totalBox = $('donutTotal');   // owner/kasir: total melebar di bawah kartu
+    if (totalBox) totalBox.innerHTML = items.length ? total : '';
+
     $('donutLegend').innerHTML = items.length ? items.map((i, k) => `<div>
         <i class="dot" style="background:${COLORS[k % COLORS.length]}"></i><b>${esc(i.label)}</b>
         <span class="dash-note" style="margin-left:6px">${sum ? Math.round(i.value / sum * 100) : 0}%</span>
         <div class="dash-lbl" style="margin-left:16px">${i.sub}</div></div>`).join('') +
-        `<div class="dash-total"><b>Total</b><b>${IS_ADMIN ? rp(sum) : d.trx + ' transaksi · ' + rp(sum)}</b></div>`
+        (totalBox ? '' : total)
         : '<div class="dash-empty">Belum ada data.</div>';
 }
 

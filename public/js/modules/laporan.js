@@ -87,7 +87,7 @@ let activeReportTab = 'stok';
 
 const ROLE_TABS = {
   superadmin:    ['stok', 'pemasukan', 'pengeluaran'],
-  administrator: ['stok', 'pemasukan', 'pengeluaran'],
+  administrator: ['stok'],
   kasir:         ['pemasukan']
 };
 
@@ -127,8 +127,8 @@ function applyRoleTabs() {
   document.querySelectorAll('.report-tab').forEach(btn => {
     btn.style.display = allowed.includes(btn.dataset.tab) ? '' : 'none';
   });
-  const bar = document.getElementById('reportTabBar');
-  if (bar) bar.style.display = allowed.length > 1 ? '' : 'none';
+  // Baris tab tidak pernah disembunyikan: tombol Cetak PDF / Unduh Excel ada di dalamnya
+  // dan harus tampil untuk semua role (superadmin, administrator, kasir).
   REPORT_TABS.forEach(t => {
     if (!allowed.includes(t)) {
       const panel = document.getElementById('tab-' + t);
@@ -471,11 +471,185 @@ function resetReportFilters(tab) {
   fetchReportData();
 }
 
+// Unduh PDF langsung sebagai file (jsPDF + autoTable). Mengembalikan false bila library belum termuat.
+const PDF_TITLES = {
+  stok: 'Laporan Stok & Pergerakan Barang',
+  pemasukan: 'Laporan Pemasukan',
+  pengeluaran: 'Laporan Pengeluaran'
+};
+
+// "&amp;" -> "&" (data yang tersimpan dalam bentuk kode HTML)
+function pdfPlain(s) {
+  const map = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", '#039': "'" };
+  return String(s)
+    .replace(/&(amp|lt|gt|quot|#0?39);/g, (m, k) => map[k])
+    .replace(/[–—]/g, '-');
+}
+
+// Nama & role yang sedang login, untuk keterangan "Oleh"
+function pdfUserText() {
+  let name = '';
+  try {
+    const u = typeof currentUser === 'function' ? currentUser() : null;
+    name = (u && (u.name || u.username)) || '';
+  } catch (e) {}
+  if (name) return `${name} (${reportRole()})`;
+  const m = (document.body?.textContent || '').match(/Masuk sebagai\s+([^()\n]+?\s*\([a-z]+\))/i);
+  return m ? m[1].trim() : '-';
+}
+
+function pdfCell(col, v) {
+  if (col.type === 'kategori' && v) return pdfPlain(catLabel(v));
+  if (col.h === 'Tanggal' && /^\d{4}-\d{2}-\d{2}/.test(String(v))) {
+    return /[T ]\d{2}:\d{2}/.test(String(v)) ? fmtDateTime(v) : fmtDay(String(v).slice(0, 10));
+  }
+  return pdfPlain(fmtCellValue(col, v));
+}
+
+function downloadReportPdf(d, tab) {
+  const Ctor = window.jspdf && window.jspdf.jsPDF;
+  if (!Ctor) return false;
+  try {
+    const doc = new Ctor({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+    if (typeof doc.autoTable !== 'function') return false;
+
+    const GREEN = [28, 92, 58];
+    const DARK = [27, 42, 34];
+    const GREY = [95, 111, 101];
+    const SOFT = [231, 241, 234];
+    const LINE = [222, 231, 225];
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
+    const left = 36;
+    const right = pageW - 36;
+    const title = PDF_TITLES[tab] || d.title;
+    const table = d.tables[0];
+    const n = table.cols.length;
+
+    const write = (text, x, y, size, color, bold, opt) => {
+      doc.setFont('helvetica', bold ? 'bold' : 'normal');
+      doc.setFontSize(size);
+      doc.setTextColor(...color);
+      doc.text(text, x, y, opt);
+    };
+    const line = (x1, x2, y, w) => {
+      doc.setDrawColor(...GREEN);
+      doc.setLineWidth(w);
+      doc.line(x1, y, x2, y);
+    };
+
+    // ---------- Kepala halaman ----------
+    if (doc.setCharSpace) doc.setCharSpace(1.8);
+    write('ADEM AYEM  ·  DEPOT YU SRI', left, 34, 8, GREEN, true);
+    if (doc.setCharSpace) doc.setCharSpace(0);
+    write(title, left, 66, 23, DARK, true);
+    write(pdfPlain(d.subtitle.split(' · ')[0]), left, 89, 9, GREY, false);
+
+    const now = new Date();
+    const p = v => String(v).padStart(2, '0');
+    const stamp = `${fmtDay(localDateStr(now))} ${p(now.getHours())}.${p(now.getMinutes())}`;
+    [['Diunduh', stamp, 73], ['Oleh', pdfUserText(), 88]].forEach(([label, value, y]) => {
+      write(value, right, y, 8, DARK, true, { align: 'right' });
+      const w = doc.getTextWidth(value);
+      write(label, right - w - 6, y, 8, GREY, false, { align: 'right' });
+    });
+    line(0, pageW, 110, 2);
+
+    // ---------- Baris total ----------
+    const cell = (content, colSpan, halign, styles = {}) => ({ content, colSpan, styles: { halign, ...styles } });
+    const strong = { fillColor: GREEN, textColor: 255 };
+    const totalRow = (label, value, styles) => [
+      cell(label, n - 1, 'right', styles),
+      cell(value, 1, 'right', { ...styles, fontSize: 9.5 })
+    ];
+    let foot;
+    if (tab === 'stok') {
+      const [masuk, keluar] = d.summary.map(s => s.value);
+      foot = [[cell(`Total: ${masuk} pergerakan masuk  |  ${keluar} pergerakan keluar`, n, 'left', strong)]];
+    } else if (tab === 'pengeluaran') {
+      foot = [totalRow(table.foot[0], rupiah(table.foot[n - 1]), strong)];
+    } else {
+      // Pengeluaran & pendapatan bersih hanya ditampilkan bila daftar tidak sedang disaring,
+      // supaya angkanya tidak bercampur dengan total hasil saringan
+      const filtered = !d.subtitle.includes('· Semua metode ·') || d.subtitle.includes('· Cari "');
+      const income = rupiah(table.foot[n - 1]);
+      if (filtered) {
+        foot = [totalRow(table.foot[0], income, strong)];
+      } else {
+        const spend = Number(reportBackendData.total_pengeluaran || 0);
+        foot = [
+          totalRow(table.foot[0], income, {}),
+          totalRow('Total Pengeluaran', rupiah(spend), {}),
+          totalRow('Pendapatan Bersih', rupiah(table.foot[n - 1] - spend), strong)
+        ];
+      }
+    }
+
+    // ---------- Tabel ----------
+    // lebar kolom dalam pt; kolom yang tidak disebut mengisi sisa ruang
+    const sizes = {
+      stok:        { 0: 98, 1: 142, 2: 60, 3: 68, 4: 60, 6: 82 },
+      pemasukan:   { 0: 30, 1: 88, 2: 98, 3: 76, 5: 66, 6: 82 },
+      pengeluaran: { 0: 30, 1: 98, 2: 120, 4: 90 }
+    }[tab] || {};
+    const columnStyles = {};
+    table.cols.forEach((c, i) => {
+      columnStyles[i] = {};
+      if (sizes[i]) columnStyles[i].cellWidth = sizes[i];
+      if (c.right) columnStyles[i].halign = 'right';
+    });
+
+    const head = [table.cols.map(c => (tab === 'pengeluaran' && c.type === 'money' ? 'Jumlah' : c.h).toUpperCase())];
+    const body = table.rows.length
+      ? table.rows.map(r => table.cols.map((c, i) => pdfCell(c, r[i])))
+      : [[cell(table.empty, n, 'center', { textColor: GREY })]];
+
+    doc.autoTable({
+      head, body, foot,
+      startY: 129,
+      theme: 'grid',
+      showFoot: 'lastPage',
+      rowPageBreak: 'avoid',
+      margin: { left, right: 36, top: 36, bottom: 62 },
+      styles: {
+        font: 'helvetica', fontSize: 8.8, textColor: DARK, lineColor: LINE, lineWidth: 0.6,
+        cellPadding: { top: 8, bottom: 8, left: 8.5, right: 8.5 }, overflow: 'linebreak', valign: 'top'
+      },
+      headStyles: { fillColor: GREEN, textColor: 255, fontStyle: 'bold', fontSize: 8, valign: 'middle' },
+      alternateRowStyles: { fillColor: [243, 248, 245] },
+      footStyles: { fillColor: SOFT, textColor: DARK, fontStyle: 'bold', valign: 'middle' },
+      columnStyles,
+      didParseCell: h => {
+        if (h.section === 'head' && table.cols[h.column.index]?.right) h.cell.styles.halign = 'right';
+      }
+    });
+
+    // ---------- Kaki halaman ----------
+    const pages = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= pages; i++) {
+      doc.setPage(i);
+      line(left, right, pageH - 35, 1.4);
+      write('Adem Ayem', left, pageH - 19, 7.5, GREEN, true);
+      const w = doc.getTextWidth('Adem Ayem');
+      write(`  ·  ${title}`, left + w, pageH - 19, 7.5, GREY, false);
+      write(`Halaman ${i} dari ${pages}`, right, pageH - 19, 7.5, GREY, false, { align: 'right' });
+    }
+
+    doc.save(`laporan-${tab}-${localDateStr()}.pdf`);
+    return true;
+  } catch (err) {
+    console.error('Unduh PDF gagal, memakai jendela cetak:', err);
+    return false;
+  }
+}
+
 // ===================== EXPORT PDF =====================
 
 function exportReportPdf(tab) {
   const d = reportExport[tab];
   if (!d) return;
+  if (downloadReportPdf(d, tab)) return;   // utama: unduh file PDF
+  // cadangan: bila library PDF gagal dimuat, buka jendela cetak
   const esc = s => escapeMenuHTML(String(s));
 
   const summary = d.summary.map(s =>
@@ -539,39 +713,212 @@ ${tables}
 
 // ===================== EXPORT EXCEL =====================
 
-function exportReportExcel(tab) {
+// Library yang bisa memberi warna & garis di Excel (dimuat sekali saat tombol pertama ditekan)
+const XLSX_STYLE_URL = 'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
+let xlsxStyleLoading = null;
+
+function loadXlsxStyle() {
+  if (!xlsxStyleLoading) {
+    xlsxStyleLoading = new Promise(resolve => {
+      const s = document.createElement('script');
+      s.src = XLSX_STYLE_URL;
+      s.onload = () => resolve();
+      s.onerror = () => { xlsxStyleLoading = null; s.remove(); resolve(); }; // gagal: pakai library lama (tanpa warna)
+      document.head.appendChild(s);
+    });
+  }
+  return xlsxStyleLoading;
+}
+
+// Baris total di bawah tabel Excel
+function excelTotals(d, tab) {
+  const table = d.tables[0];
+  const last = table.cols.length - 1;
+  if (tab === 'stok') {
+    const [masuk, keluar] = d.summary.map(s => s.value);
+    return [{ label: `Total: ${masuk} pergerakan masuk  |  ${keluar} pergerakan keluar`, value: null, strong: true }];
+  }
+  const total = Number(table.foot[last] || 0);
+  if (tab === 'pengeluaran') return [{ label: table.foot[0], value: total, strong: true }];
+
+  // Sama seperti PDF: pengeluaran & pendapatan bersih hanya saat daftar tidak disaring
+  const filtered = !d.subtitle.includes('· Semua metode ·') || d.subtitle.includes('· Cari "');
+  if (filtered) return [{ label: table.foot[0], value: total, strong: true }];
+  const spend = Number(reportBackendData.total_pengeluaran || 0);
+  return [
+    { label: table.foot[0], value: total },
+    { label: 'Total Pengeluaran', value: spend },
+    { label: 'Pendapatan Bersih', value: total - spend, strong: true }
+  ];
+}
+
+// Potong teks panjang menjadi beberapa baris
+function excelWrap(text, max) {
+  const lines = [''];
+  String(text).split(/\s+/).forEach(word => {
+    const i = lines.length - 1;
+    if (!lines[i]) lines[i] = word;
+    else if (lines[i].length + 1 + word.length <= max) lines[i] += ' ' + word;
+    else lines.push(word);
+  });
+  return lines;
+}
+
+// Susun satu sheet: kepala laporan, tabel, lalu total (tampilan disamakan dengan PDF)
+function buildReportSheet(d, tab) {
+  const table = d.tables[0];
+  const n = table.cols.length;
+  const GREEN = '1C5C3A';
+  const RUPIAH = '"Rp" #,##0  ';
+
+  const widths = ({
+    stok:        [20, 22, 11, 12, 11, 40, 14],
+    pemasukan:   [7, 20, 22, 18, 48, 16, 18],
+    pengeluaran: [7, 18, 22, 52, 20]
+  }[tab] || table.cols.map(() => 18)).slice();
+
+  const aoa = [];
+  const merges = [];
+  const heights = [];
+  const styles = {};                       // "baris,kolom" -> style
+
+  const thin = { style: 'thin', color: { rgb: 'D5E2DA' } };
+  const border = { top: thin, bottom: thin, left: thin, right: thin };
+  const style = ({ size = 11, bold = false, color = '1B2A22', h = 'left', fill, box, wrap = false } = {}) => {
+    const s = {
+      font: { name: 'Calibri', sz: size, bold, color: { rgb: color } },
+      alignment: { horizontal: h, vertical: 'center', wrapText: wrap }
+    };
+    if (fill) s.fill = { patternType: 'solid', fgColor: { rgb: fill } };
+    if (box) s.border = border;
+    return s;
+  };
+  const newRow = height => {
+    aoa.push(Array(n).fill(''));
+    if (height) heights[aoa.length - 1] = { hpt: height };
+    return aoa.length - 1;
+  };
+  const put = (r, c, value, s) => { aoa[r][c] = value; styles[`${r},${c}`] = s; };
+  const merge = (r, c1, c2) => { if (c2 > c1) merges.push({ s: { r, c: c1 }, e: { r, c: c2 } }); };
+
+  // ---------- Kepala laporan ----------
+  const now = new Date();
+  const p = v => String(v).padStart(2, '0');
+  const stamp = `${fmtDay(localDateStr(now))} ${p(now.getHours())}.${p(now.getMinutes())}`;
+  const side = style({ size: 10, color: '5F6F65', h: 'right' });
+
+  let r = newRow(20);
+  put(r, 0, '   ADEM AYEM  ·  DEPOT YU SRI', style({ size: 10, bold: true, color: GREEN }));
+  merge(r, 0, n - 1);
+  r = newRow(32);
+  put(r, 0, ' ' + (PDF_TITLES[tab] || d.title), style({ size: 20, bold: true }));
+  merge(r, 0, n - 3);
+  put(r, n - 2, `Diunduh: ${stamp}`, side);
+  merge(r, n - 2, n - 1);
+  r = newRow(20);
+  put(r, 0, '   ' + d.subtitle.split(' · ')[0], style({ color: '5F6F65' }));
+  merge(r, 0, n - 3);
+  put(r, n - 2, `Oleh: ${pdfUserText()}`, side);
+  merge(r, n - 2, n - 1);
+
+  r = newRow(8);                           // garis hijau
+  for (let c = 0; c < n; c++) {
+    put(r, c, '', { border: { bottom: { style: 'medium', color: { rgb: GREEN } } } });
+  }
+  newRow(14);
+
+  // ---------- Tabel ----------
+  const centered = ['No.', 'Tanggal', 'No. Nota', 'Satuan', 'Jenis', 'Metode', 'Petugas'];
+  if (tab === 'stok') centered.push('Jumlah');
+  const alignOf = c => (c.type === 'money' ? 'right' : centered.includes(c.h) ? 'center' : 'left');
+
+  // lebarkan kolom bila isinya lebih panjang (kecuali kolom teks panjang yang dipotong baris)
+  table.cols.forEach((c, i) => {
+    if (c.h === 'Item Pesanan' || c.h === 'Keterangan') return;
+    table.rows.forEach(row => {
+      if (c.type !== 'money') widths[i] = Math.max(widths[i], Math.min(String(pdfCell(c, row[i])).length + 6, 34));
+    });
+  });
+
+  r = newRow(28);
+  table.cols.forEach((c, i) => {
+    const h = alignOf(c);
+    const text = (tab === 'pengeluaran' && c.type === 'money' ? 'Jumlah' : c.h).toUpperCase();
+    put(r, i, h === 'left' ? '   ' + text : h === 'right' ? text + '   ' : text,
+      style({ size: 10, bold: true, color: 'FFFFFF', h, fill: GREEN, box: true }));
+  });
+
+  table.rows.forEach((row, ri) => {
+    r = newRow();
+    let lineCount = 1;
+    table.cols.forEach((c, i) => {
+      const h = alignOf(c);
+      let value;
+      if (c.type === 'money') value = Number(row[i] || 0);
+      else if (typeof row[i] === 'number') value = row[i];
+      else {
+        value = pdfCell(c, row[i]);
+        if (h === 'left') {
+          const lines = excelWrap(value, Math.floor(widths[i] * 0.88));
+          lineCount = Math.max(lineCount, lines.length);
+          value = lines.map(t => '   ' + t).join('\n');
+        }
+      }
+      put(r, i, value, style({ h, box: true, wrap: true, fill: ri % 2 ? 'F3F8F5' : undefined }));
+    });
+    heights[r] = { hpt: lineCount < 2 ? 24 : 17 * lineCount + 6 };
+  });
+
+  if (!table.rows.length) {
+    r = newRow(28);
+    for (let c = 0; c < n; c++) put(r, c, '', style({ box: true }));
+    put(r, 0, table.empty, style({ color: '5F6F65', h: 'center', box: true }));
+    merge(r, 0, n - 1);
+  }
+
+  // ---------- Total ----------
+  excelTotals(d, tab).forEach(t => {
+    r = newRow(28);
+    const look = { bold: true, color: t.strong ? 'FFFFFF' : '1B2A22', fill: t.strong ? GREEN : 'E7F1EA', box: true };
+    for (let c = 0; c < n; c++) put(r, c, '', style(look));
+    if (t.value === null) {
+      put(r, 0, '   ' + t.label, style(look));
+      merge(r, 0, n - 1);
+    } else {
+      put(r, 0, t.label + '   ', style({ ...look, h: 'right' }));
+      merge(r, 0, n - 2);
+      put(r, n - 1, t.value, style({ ...look, size: 12, h: 'right' }));
+    }
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  Object.entries(styles).forEach(([key, s]) => {
+    const [row, col] = key.split(',').map(Number);
+    const ref = XLSX.utils.encode_cell({ r: row, c: col });
+    if (!ws[ref]) ws[ref] = { t: 's', v: '' };
+    ws[ref].s = s;
+    // angka di kolom uang & baris total memakai format Rupiah
+    const money = ws[ref].t === 'n' && s.alignment.horizontal === 'right';
+    if (money) { ws[ref].z = RUPIAH; ws[ref].s = { ...s, numFmt: RUPIAH }; }
+  });
+  ws['!cols'] = widths.map(wch => ({ wch }));
+  ws['!rows'] = heights;
+  ws['!merges'] = merges;
+  ws['!margins'] = { left: 0.35, right: 0.35, top: 0.35, bottom: 0.35, header: 0.2, footer: 0.2 };
+  return ws;
+}
+
+async function exportReportExcel(tab) {
   const d = reportExport[tab];
   if (!d) return;
+  await loadXlsxStyle();
   if (typeof XLSX === 'undefined') {
     alert('Library Excel belum termuat. Cek koneksi internet lalu coba lagi.');
     return;
   }
 
   const wb = XLSX.utils.book_new();
-
-  const sumRows = [
-    ['Adem Ayem - ' + d.title],
-    [d.subtitle],
-    ['Dicetak: ' + new Date().toLocaleString('id-ID')],
-    [],
-    ...d.summary.map(s => [s.label, s.value])
-  ];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sumRows), 'Ringkasan');
-
-  d.tables.forEach(t => {
-    const aoa = [
-      t.cols.map(c => c.h),
-      ...t.rows.map(r => t.cols.map((c, i) => {
-        const v = r[i];
-        if (c.type === 'money') return v === null || v === undefined || v === '' ? '' : Number(v);
-        return v === null || v === undefined ? '' : v;
-      }))
-    ];
-    if (t.foot) aoa.push(t.foot);
-    const name = t.title.replace(/[\\\/?*\[\]:]/g, '').slice(0, 31);
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), name);
-  });
-
+  XLSX.utils.book_append_sheet(wb, buildReportSheet(d, tab), 'Laporan');
   XLSX.writeFile(wb, `laporan-${tab}-${localDateStr()}.xlsx`);
 }
 
