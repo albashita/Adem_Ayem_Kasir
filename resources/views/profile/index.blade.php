@@ -4,10 +4,81 @@
 @section('page-title', 'Profil Saya')
 
 @section('content')
-<div class="panel profile-card">
+<style>
+    .pf-grid { display:flex; flex-wrap:wrap; gap:20px; align-items:stretch; }
+    .pf-side {
+        flex:1 1 240px; box-sizing:border-box; padding:32px 24px;
+        display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+        background:#1f5c3a; color:#fff; border-radius:16px; border-bottom:6px solid #b8892e;
+        text-align:center;
+    }
+    .pf-avatar {
+        width:128px; height:128px; border-radius:50%; box-sizing:border-box;
+        display:flex; align-items:center; justify-content:center;
+        background:#2f7d50; border:3px solid #b8892e;
+    }
+    .pf-avatar svg { width:60px; height:60px; }
+    .pf-name { margin:0; font-size:28px; color:#fff; overflow-wrap:anywhere; }
+    .pf-role {
+        padding:4px 12px; border-radius:99px; font-size:13px; font-weight:600;
+        background:#f5ecd9; color:#6b4a12;
+    }
+    .pf-detail {
+        flex:999 1 340px; min-width:0; box-sizing:border-box; padding:32px;
+        display:flex; flex-direction:column;
+        background:#fff; border:1px solid #d9e2db; border-radius:16px;
+    }
+    .pf-detail h3 { margin:0 0 16px; font-size:18px; }
+    .pf-row {
+        display:flex; justify-content:space-between; gap:16px;
+        padding:14px 0; border-top:1px solid #e5ece7;
+    }
+    .pf-row span { color:#56625a; }
+    .pf-row strong { font-weight:600; text-align:right; overflow-wrap:anywhere; }
+    .pf-edit { align-self:flex-end; margin-top:24px; }
+    /* Modal Ubah Profil: panel samping */
+    #profileModal .modal-box {
+        display:flex; flex-wrap:wrap; box-sizing:border-box; padding:0; text-align:left;
+        width:calc(100% - 32px); max-width:700px; max-height:calc(100vh - 32px);
+        overflow-y:auto; border:0; border-radius:16px;
+    }
+    #profileModal .pf-modal-side {
+        flex:1 1 180px; box-sizing:border-box; padding:24px 16px;
+        display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+        background:#1f5c3a; color:#fff; border-right:5px solid #b8892e; text-align:center;
+    }
+    #profileModal .pf-modal-side .pf-avatar { width:96px; height:96px; }
+    #profileModal .pf-modal-side svg { width:46px; height:46px; }
+    #profileModal .pf-modal-side strong { font-size:18px; overflow-wrap:anywhere; }
+    #profileModal .pf-modal-body { flex:999 1 320px; min-width:0; box-sizing:border-box; padding:24px 28px; }
+    #profileModal h3 { margin:0 0 16px; text-align:left; font-size:20px; color:#1f5c3a; }
+    #profileModal .field { margin-bottom:10px; }
+    #profileModal .field input { min-width:0; width:100%; box-sizing:border-box; }
+    #profileModal .profile-actions {
+        display:flex; flex-wrap:wrap; justify-content:flex-end; gap:12px; margin-top:16px;
+    }
+    #profileModal .profile-actions .btn { flex:0 0 auto; width:auto; min-width:120px; margin:0; }
+    /* Ukuran ringkas */
+    .pf-grid { gap:16px; }
+    .pf-side { flex:1 1 200px; padding:24px 16px; gap:10px; }
+    .pf-side .pf-avatar { width:88px; height:88px; }
+    .pf-side .pf-avatar svg { width:42px; height:42px; }
+    .pf-name { font-size:20px; }
+    .pf-detail { padding:20px 24px; font-size:14px; }
+    .pf-detail h3 { margin-bottom:10px; font-size:16px; }
+    .pf-row { padding:10px 0; }
+    .pf-edit { margin-top:14px; }
+    #profileModal .modal-box { max-width:620px; }
+    #profileModal .pf-modal-side { flex-basis:150px; }
+    #profileModal .pf-modal-body { padding:18px 22px; font-size:13px; }
+    #profileModal .field { margin-bottom:8px; }
+    #profileModal .field input { height:38px; padding-top:0; padding-bottom:0; font-size:13px; }
+</style>
 
-    <div class="profile-hero">
-        <div class="profile-avatar">
+<div class="pf-grid">
+
+    <section class="pf-side">
+        <div class="pf-avatar">
             <svg viewBox="0 0 24 24" fill="none"
                 stroke="#F2CF74" stroke-width="1.8"
                 stroke-linecap="round" stroke-linejoin="round">
@@ -16,38 +87,70 @@
             </svg>
         </div>
 
-        <h2 class="profile-name" id="heroName">{{ auth()->user()->name }}</h2>
-    </div>
+        <h2 class="pf-name" id="heroName">{{ auth()->user()->name }}</h2>
+        <span class="pf-role">{{ auth()->user()->role }}</span>
+    </section>
 
-    <div class="profile-body">
+    <section class="pf-detail">
         <div id="profileView">
+            <h3>Detail Akun</h3>
 
-            <div class="pass-row">
-                <span class="pass-label">Password</span>
-
-                <div class="pass-box">
-                    <span class="pass-value">••••••••</span>
-                </div>
+            <div class="pf-row">
+                <span>Nama</span>
+                <strong id="detailName">{{ auth()->user()->name }}</strong>
             </div>
+            <div class="pf-row">
+                <span>Username</span>
+                <strong>{{ auth()->user()->username }}</strong>
+            </div>
+            <div class="pf-row">
+                <span>Peran</span>
+                <strong>{{ auth()->user()->role }}</strong>
+            </div>
+            <div class="pf-row">
+                <span>Password</span>
+                <strong>••••••••</strong>
+            </div>
+        </div>
 
-            <button
-                type="button"
-                class="btn btn-outline btn-compact profile-edit-btn"
+        <div class="error-msg" id="profileMsg" style="color:var(--brand)"></div>
+
+        <button type="button" class="btn btn-primary btn-compact pf-edit"
                 onclick="editProfile(true)">
-                Ubah Profil
-            </button>
-        </div>
-
-        <div class="error-msg" id="profileMsg"
-            style="color:var(--brand)">
-        </div>
-    </div>
+            Ubah Profil
+        </button>
+    </section>
 </div>
+
+<script>
+    // Samakan nama di "Detail Akun" jika nama di panel kiri diperbarui tanpa reload
+    (function () {
+        const hero = document.getElementById('heroName');
+        new MutationObserver(function () {
+            document.getElementById('detailName').textContent = hero.textContent;
+            const modalName = document.getElementById('modalName');
+            if (modalName) modalName.textContent = hero.textContent;
+        }).observe(hero, { childList: true, characterData: true, subtree: true });
+    })();
+</script>
 
 {{-- Modal Ubah Profil (memakai class modal-overlay / modal-box yang sudah ada di app.css) --}}
 <div class="modal-overlay" id="profileModal" style="display:none;"
      onclick="if (event.target === this) editProfile(false)">
     <div class="modal-box">
+        <div class="pf-modal-side">
+            <div class="pf-avatar">
+                <svg viewBox="0 0 24 24" fill="none"
+                    stroke="#F2CF74" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="8" r="4"/>
+                    <path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/>
+                </svg>
+            </div>
+            <strong id="modalName">{{ auth()->user()->name }}</strong>
+        </div>
+
+        <div class="pf-modal-body">
         <h3>Ubah Profil</h3>
 
         <div class="field">
@@ -59,7 +162,6 @@
             <label>Username</label>
             <input id="myUser">
         </div>
-
         @foreach ([
             ['myOldPass',     'Password Lama (wajib jika ganti password)', 'Password saat ini'],
             ['myPass',        'Password Baru',                  'Biarkan kosong jika tidak diubah'],
@@ -91,14 +193,15 @@
         <div class="error-msg" id="modalMsg"></div>
 
         <div class="profile-actions">
-            <button type="button" class="btn btn-primary btn-compact"
-                    onclick="saveProfile()">
-                Simpan
-            </button>
             <button type="button" class="btn btn-outline btn-compact"
                     onclick="editProfile(false)">
                 Batal
             </button>
+            <button type="button" class="btn btn-primary btn-compact"
+                    onclick="saveProfile()">
+                Simpan
+            </button>
+        </div>
         </div>
     </div>
 </div>

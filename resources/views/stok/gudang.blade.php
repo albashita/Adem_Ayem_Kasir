@@ -188,28 +188,98 @@
     font-size:13.5px; background:white; color:var(--ink,#1e293b);
 }
 .sg-tanggal-input:focus { outline:none; border-color:var(--brand,#3E7A52); }
+/* ── Perapian tampilan ───────────────────────────────── */
+.sg-tanggal-wrap { margin:0; }
+.sg-table-stok { width:100%; min-width:860px; table-layout:fixed; border-collapse:collapse; }
+#sgPanelStok thead th, #sgPanelRiwayat thead th {
+    background:#e8efea; color:#17211b; font-weight:700; font-size:13px;
+    padding:12px 10px; border-bottom:2px solid #c5d3c9;
+}
+#sgPanelStok thead th:nth-child(2) { text-align:left; }
+.sg-table-stok th:first-child { border-radius:10px 0 0 0; }
+.sg-table-stok th:last-child  { border-radius:0 10px 0 0; }
+#sgTableBody td { padding:9px 10px; vertical-align:middle; border-bottom:1px solid #d9e2db; }
+#sgTableBody td:first-child, #sgTableBody td:nth-child(n+3) { text-align:center; }
+#sgTableBody td:nth-child(2) { overflow-wrap:anywhere; }
+#sgTableBody td:nth-child(2) br { display:none; }
+#sgTableBody td:nth-child(2) > * { display:inline-block; margin-right:8px; }
+.sg-input-cell, .sg-sisa-cell {
+    width:100%; max-width:96px; height:40px; box-sizing:border-box;
+    border-radius:10px; text-align:center; appearance:textfield; -moz-appearance:textfield;
+}
+.sg-input-cell::-webkit-inner-spin-button, .sg-input-cell::-webkit-outer-spin-button,
+.sg-sisa-cell::-webkit-inner-spin-button, .sg-sisa-cell::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+.sg-readonly-cell { text-align:center; border-radius:10px; }
+
+/* Tombol aksi jadi simbol (teks aslinya disembunyikan) */
+.btn-action-edit, .btn-action-delete {
+    width:40px; height:40px; padding:0; border-radius:10px; font-size:0;
+    display:inline-flex; align-items:center; justify-content:center;
+}
+.btn-action-edit::before, .btn-action-delete::before {
+    content:""; width:18px; height:18px; background:currentColor;
+    -webkit-mask:var(--ikon) center / contain no-repeat; mask:var(--ikon) center / contain no-repeat;
+}
+.btn-action-edit   { --ikon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2020h4L19%209l-4-4L4%2016zM13%207l4%204%27/%3E%3C/svg%3E"); color:#1f5c3a; }
+.btn-action-delete { --ikon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%207h16M9%207V4h6v3M6%207l1%2013h10l1-13M10%2011v5M14%2011v5%27/%3E%3C/svg%3E"); }
+
+.sg-footer { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-top:16px; }
+.sg-footer .sg-pagination { margin:0; justify-content:flex-start; }
+.sg-simpan-wrap { display:flex; align-items:center; gap:10px; margin-left:auto; }
+.btn-simpan-harian { min-height:40px; border-radius:10px; }
+
+/* ── Header hijau ────────────────────────────────────── */
+.panel.sg-card { padding:0; overflow:hidden; }
+.sg-head {
+    display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;
+    background:#1f5c3a; padding:14px 20px;
+}
+.sg-head .sg-tab-bar { margin:0; border:0; padding:4px; background:#17462c; border-radius:12px; }
+.sg-head .sg-tab-btn { margin:0; border:0; border-radius:10px; color:#fff; font-weight:600; min-height:40px; }
+.sg-head .sg-tab-btn:hover { background:#2f7d50; color:#fff; }
+.sg-head .sg-tab-btn.active { background:#fff; color:#1f5c3a; }
+.sg-tambah {
+    min-height:40px; padding:0 18px; border:0; border-radius:10px; cursor:pointer;
+    background:#fff; color:#1f5c3a; font:inherit; font-size:14px; font-weight:600;
+}
+.sg-card:has(#tabBtnRiwayat.active) .sg-tambah { display:none; }
+#sgPanelStok, #sgPanelRiwayat { padding:16px 20px 20px; }
+
+/* Tanggal tepat di samping pencarian, "Tampilkan" di kanan */
+#sgPanelStok .sg-toolbar { justify-content:flex-start; }
+#sgPanelStok .sg-search-wrap { flex:0 1 340px; max-width:340px; }
+#sgPanelStok .sg-per-page-wrap { margin-left:auto; }
+/* Kotak isian lebih ramping */
+#sgTableBody .sg-input-cell, #sgTableBody .sg-sisa-cell { width:80px; height:34px; border-radius:8px; }
+#sgTableBody .sg-readonly-cell { box-sizing:border-box; min-width:0; width:80px; }
+/* Garis fokus hijau, bukan emas */
+.sg-card button:focus-visible, .sg-card input:focus-visible, .sg-card select:focus-visible {
+    outline:2px solid #2f7d50; outline-offset:1px;
+}
+.sg-card .sg-head button:focus-visible { outline-color:#fff; }
+
+/* Kartu penuh selebar halaman */
+.sg-table-stok { min-width:900px; }
+#sgPanelStok thead th:nth-child(n+3), #sgTableBody td:nth-child(n+3) { padding-left:6px; padding-right:6px; }
+
+/* Jarak dari tepi kanan */
+#sgPanelStok thead th:last-child, #sgTableBody td:last-child:not(:first-child) { padding-right:48px; }
 </style>
 
 {{-- Panel Stok Gudang --}}
-<div class="panel">
+<div class="panel sg-card">
 
     {{-- Tab: Stok Gudang | Riwayat --}}
-    <div class="sg-tab-bar">
-        <button type="button" class="sg-tab-btn active" id="tabBtnStok" onclick="sgSwitchTab('stok')">Stok Gudang</button>
-        <button type="button" class="sg-tab-btn" id="tabBtnRiwayat" onclick="sgSwitchTab('riwayat')">Riwayat</button>
+    <div class="sg-head">
+        <div class="sg-tab-bar">
+            <button type="button" class="sg-tab-btn active" id="tabBtnStok" onclick="sgSwitchTab('stok')">Stok Gudang</button>
+            <button type="button" class="sg-tab-btn" id="tabBtnRiwayat" onclick="sgSwitchTab('riwayat')">Riwayat</button>
+        </div>
+        <button type="button" class="sg-tambah" onclick="sgOpenTambahBahan()">+ Tambah Bahan</button>
     </div>
 
     {{-- ── PANEL STOK GUDANG ─────────────────────────────────── --}}
     <div id="sgPanelStok">
-
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
-            <h3 style="margin:0;">Daftar Master Bahan</h3>
-            <button type="button" class="btn btn-primary"
-                    style="width:auto;padding:8px 14px;white-space:nowrap;"
-                    onclick="sgOpenTambahBahan()">
-                + Tambah Bahan
-            </button>
-        </div>
 
         {{-- Toolbar: Pencarian + Per-halaman --}}
         <div class="sg-toolbar">
@@ -219,6 +289,11 @@
                 </svg>
                 <input id="sgSearch" type="text" placeholder="Cari nama bahan..."
                        oninput="sgSearchDebounce()">
+            </div>
+            {{-- Tanggal Pencatatan --}}
+            <div class="sg-tanggal-wrap">
+                <span class="sg-tanggal-label">Tanggal Pencatatan:</span>
+                <input type="date" id="sgTanggalHarian" class="sg-tanggal-input">
             </div>
             <div class="sg-per-page-wrap">
                 <label for="sgPerPage">Tampilkan:</label>
@@ -235,15 +310,13 @@
 
         <div id="sgMessage" style="margin-bottom:10px;"></div>
 
-        {{-- Tanggal Pencatatan --}}
-        <div class="sg-tanggal-wrap" style="margin-bottom:12px;">
-            <span class="sg-tanggal-label">Tanggal Pencatatan:</span>
-            <input type="date" id="sgTanggalHarian" class="sg-tanggal-input">
-        </div>
-
         {{-- Tabel Master Bahan --}}
         <div style="overflow-x:auto;">
-            <table>
+            <table class="sg-table-stok">
+                <colgroup>
+                    <col style="width:5%"><col style="width:35%"><col style="width:10%"><col style="width:10%">
+                    <col style="width:10%"><col style="width:13%"><col style="width:17%">
+                </colgroup>
                 <thead>
                     <tr>
                         <th style="width:40px;text-align:center;">No.</th>
@@ -261,18 +334,20 @@
             </table>
         </div>
 
+        <div class="sg-footer">
+        {{-- Pagination --}}
+        <div class="sg-pagination" id="sgPaginationWrap">
+            <div id="sgPaginationInfo" style="color:#64748b;font-size:13px;"></div>
+            <div class="sg-pagination-pages" id="sgPaginationPages"></div>
+        </div>
+
         {{-- Tombol Simpan Harian --}}
-        <div style="display:flex;justify-content:flex-end;margin-top:14px;gap:10px;align-items:center;">
+        <div class="sg-simpan-wrap">
             <span id="sgSimpanInfo" style="font-size:13px;color:#64748b;"></span>
             <button type="button" class="btn-simpan-harian" id="sgSimpanBtn" onclick="sgSimpanHarian()">
                 Simpan Pencatatan
             </button>
         </div>
-
-        {{-- Pagination --}}
-        <div class="sg-pagination" id="sgPaginationWrap">
-            <div id="sgPaginationInfo" style="color:#64748b;font-size:13px;"></div>
-            <div class="sg-pagination-pages" id="sgPaginationPages"></div>
         </div>
     </div>
 
@@ -444,5 +519,19 @@
         </div>
     </div>
 </div>
+
+<script>
+// Beri keterangan pada tombol simbol saat baris tabel dimuat
+(function () {
+    const body = document.getElementById('sgTableBody');
+    function label() {
+        [['.btn-action-edit', 'Ubah'], ['.btn-action-delete', 'Hapus']].forEach(function (a) {
+            body.querySelectorAll(a[0]).forEach(function (b) { b.title = a[1]; b.setAttribute('aria-label', a[1]); });
+        });
+    }
+    new MutationObserver(label).observe(body, { childList: true, subtree: true });
+    label();
+})();
+</script>
 
 @endsection
