@@ -4,6 +4,11 @@
  * Integrasi Keuangan:
  * Pendapatan Bersih = Total Pendapatan - Total Pengeluaran
  * Data diambil langsung dari backend Laravel /laporan/data
+ *
+ * URUTAN TANGGAL:
+ * - Web      : urutan awal dari server (terbaru di atas). Pengguna bisa mengganti
+ *              lewat ikon panah di judul kolom Tanggal (terlama <-> terbaru).
+ * - PDF/Excel: SELALU terlama di atas, apa pun urutan yang sedang dipilih di web.
  */
 
 // ===================== HELPER UMUM =====================
@@ -68,6 +73,74 @@ function searchNote(q) {
 function setText(id, value) {
   const el = document.getElementById(id);
   if (el) el.textContent = value;
+}
+
+// ===================== URUTAN TANGGAL =====================
+
+// null   = urutan bawaan dari server (terbaru di atas), belum dipilih pengguna
+// 'asc'  = terlama di atas
+// 'desc' = terbaru di atas
+const dateSort = { stok: null, pemasukan: null, pengeluaran: null };
+
+function dateValue(v) {
+  const t = Date.parse(v);
+  return Number.isNaN(t) ? 0 : t;
+}
+
+// Urutkan salinan daftar berdasarkan tanggal; bila tanggal sama, urutkan berdasarkan id
+// supaya urutannya selalu stabil (banyak catatan punya menit yang sama).
+function sortListByDate(list, getDate, dir) {
+  const sign = dir === 'asc' ? 1 : -1;
+  return list.slice().sort((a, b) => {
+    const diff = dateValue(getDate(a)) - dateValue(getDate(b));
+    if (diff !== 0) return sign * diff;
+    return sign * String(a.id ?? '').localeCompare(String(b.id ?? ''), undefined, { numeric: true });
+  });
+}
+
+// Tampilan web: ikut pilihan pengguna; belum dipilih = urutan dari server
+function sortForWeb(list, tab, getDate) {
+  return dateSort[tab] ? sortListByDate(list, getDate, dateSort[tab]) : list;
+}
+
+// PDF & Excel: selalu terlama di atas
+function sortForExport(list, getDate) {
+  return sortListByDate(list, getDate, 'asc');
+}
+
+// Kolom untuk PDF/Excel tidak perlu properti sortKey
+function plainCols(cols) {
+  return cols.map(({ sortKey, ...c }) => c);
+}
+
+// Ikon panah ganda: panah yang aktif lebih terang
+function sortIcon(dir) {
+  const on = 'currentColor';
+  const off = 'rgba(255,255,255,.45)';
+  return `<svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true" focusable="false">` +
+    `<path d="M6 1L10.5 6H1.5z" fill="${dir === 'asc' ? on : off}"/>` +
+    `<path d="M6 13L1.5 8h9z" fill="${dir === 'desc' ? on : off}"/></svg>`;
+}
+
+// Klik ikon di judul kolom Tanggal: bergantian terlama di atas <-> terbaru di atas
+function toggleDateSort(tab) {
+  if (!(tab in dateSort)) return;
+  dateSort[tab] = dateSort[tab] === 'asc' ? 'desc' : 'asc';
+  if (tab === 'stok') filterStockReport();
+  else if (tab === 'pemasukan') filterIncomeReport();
+  else if (tab === 'pengeluaran') filterExpenseReport();
+}
+
+// Gaya tombol urutan (disisipkan dari sini supaya tidak perlu mengubah file Blade)
+function ensureSortStyle() {
+  if (document.getElementById('rptSortStyle')) return;
+  const s = document.createElement('style');
+  s.id = 'rptSortStyle';
+  s.textContent =
+    '.sort-btn{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;' +
+    'cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-align:inherit}' +
+    '.sort-btn:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:3px}';
+  document.head.appendChild(s);
 }
 
 // ===================== STATE DATA LAPORAN =====================
@@ -238,7 +311,7 @@ function filterIncomeReport() {
   const totalFiltered = orders.reduce((sum, o) => sum + Number(o.total || 0), 0);
   const cols = [
     { h: 'No.', width: '50px' },
-    { h: 'Tanggal' },
+    { h: 'Tanggal', sortKey: 'pemasukan' },
     { h: 'No. Nota' },
     { h: 'Pelanggan' },
     { h: 'Item Pesanan' },
@@ -246,7 +319,7 @@ function filterIncomeReport() {
     { h: 'Total', type: 'money', right: true }
   ];
 
-  const rows = orders.map((o, idx) => [
+  const toRow = (o, idx) => [
     idx + 1,
     o.formatted_date || (o.date ? o.date.slice(0, 16) : '-'),
     o.invoice_number || '-',
@@ -254,7 +327,11 @@ function filterIncomeReport() {
     (o.items || []).map(i => `${i.name} x${i.qty}`).join(', ') || '-',
     payLabel(o.payment),
     Number(o.total || 0)
-  ]);
+  ];
+
+  const getDate = o => o.date;
+  const rows = sortForWeb(orders, 'pemasukan', getDate).map(toRow);      // layar
+  const exportRows = sortForExport(orders, getDate).map(toRow);          // PDF/Excel: terlama di atas
 
   const methodName = method ? payLabel(method) : 'Semua metode';
   const sub = `${periodText(from, to)} · ${methodName} · ${orders.length} transaksi pesanan lunas${searchNote(q)}`;
@@ -277,8 +354,8 @@ function filterIncomeReport() {
     ],
     tables: [{
       title: 'Daftar Transaksi Lunas',
-      cols,
-      rows,
+      cols: plainCols(cols),
+      rows: exportRows,
       empty,
       foot: [footLabel, '', '', '', '', '', totalFiltered]
     }]
@@ -310,19 +387,23 @@ function filterExpenseReport() {
 
   const cols = [
     { h: 'No.', width: '50px' },
-    { h: 'Tanggal' },
+    { h: 'Tanggal', sortKey: 'pengeluaran' },
     { h: 'Kategori', type: 'kategori' },
     { h: 'Keterangan' },
     { h: 'Jumlah Pengeluaran', type: 'money', right: true }
   ];
 
-  const rows = expenses.map((e, idx) => [
+  const toRow = (e, idx) => [
     idx + 1,
     e.formatted_date || e.expense_date,
     e.category,
     e.description || '-',
     Number(e.amount || 0)
-  ]);
+  ];
+
+  const getDate = e => e.expense_date;
+  const rows = sortForWeb(expenses, 'pengeluaran', getDate).map(toRow);   // layar
+  const exportRows = sortForExport(expenses, getDate).map(toRow);         // PDF/Excel: terlama di atas
 
   const catName = cat || 'Semua kategori';
   const sub = `${periodText(from, to)} · ${catName} · ${expenses.length} pengeluaran${searchNote(q)}`;
@@ -343,8 +424,8 @@ function filterExpenseReport() {
     ],
     tables: [{
       title: 'Catatan Pengeluaran',
-      cols,
-      rows,
+      cols: plainCols(cols),
+      rows: exportRows,
       empty,
       foot: [footLabel, '', '', '', totalFiltered]
     }]
@@ -377,7 +458,7 @@ function filterStockReport() {
   setText('stKpiOut', keluar);
 
   const cols = [
-    { h: 'Tanggal' },
+    { h: 'Tanggal', sortKey: 'stok' },
     { h: 'Nama Barang' },
     { h: 'Satuan' },
     { h: 'Jenis', type: 'jenis' },
@@ -386,7 +467,7 @@ function filterStockReport() {
     { h: 'Petugas' }
   ];
 
-  const rows = moves.map(m => [
+  const toRow = m => [
     fmtDateTime(m.date),
     m.item_name || '-',
     m.unit || '-',
@@ -394,7 +475,11 @@ function filterStockReport() {
     m.qty,
     m.note || '-',
     m.user_name || '-'
-  ]);
+  ];
+
+  const getDate = m => m.date;
+  const rows = sortForWeb(moves, 'stok', getDate).map(toRow);      // layar
+  const exportRows = sortForExport(moves, getDate).map(toRow);     // PDF/Excel: terlama di atas
 
   const typeName = type ? (type === 'in' ? 'Masuk' : 'Keluar') : 'Masuk & keluar';
   const sub = `${periodText(from, to)} · ${typeName} · ${moves.length} catatan${searchNote(q)}`;
@@ -415,8 +500,8 @@ function filterStockReport() {
     ],
     tables: [{
       title: 'Pergerakan Stok',
-      cols,
-      rows,
+      cols: plainCols(cols),
+      rows: exportRows,
       empty,
       foot: ['Total', '', '', '', footValue, '', '']
     }]
@@ -435,11 +520,27 @@ function cellContentHTML(col, v) {
   return escapeMenuHTML(String(fmtCellValue(col, v)));
 }
 
+// Judul kolom; kolom bertanda sortKey (Tanggal) diberi tombol ikon urutan
+function headerCellHTML(c) {
+  const cls = c.right ? ' class="tr"' : '';
+  const width = c.width ? ` style="width:${c.width};"` : '';
+
+  if (!c.sortKey) return `<th${cls}${width}>${escapeMenuHTML(c.h)}</th>`;
+
+  const dir = dateSort[c.sortKey];
+  const aria = dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none';
+  const next = dir === 'asc' ? 'terbaru di atas' : 'terlama di atas';
+  return `<th${cls}${width} aria-sort="${aria}">` +
+    `<button type="button" class="sort-btn" onclick="toggleDateSort('${c.sortKey}')" ` +
+    `title="Urutkan: ${next}" aria-label="Urutkan ${escapeMenuHTML(c.h)}: ${next}">` +
+    `${escapeMenuHTML(c.h)}${sortIcon(dir)}</button></th>`;
+}
+
 function renderGenericTable(tableId, cols, rows, emptyMsg, foot) {
   const el = document.getElementById(tableId);
   if (!el) return;
 
-  const thead = `<thead><tr>${cols.map(c => `<th${c.right ? ' class="tr"' : ''}${c.width ? ` style="width:${c.width};"` : ''}>${escapeMenuHTML(c.h)}</th>`).join('')}</tr></thead>`;
+  const thead = `<thead><tr>${cols.map(headerCellHTML).join('')}</tr></thead>`;
 
   const tbody = rows.length
     ? rows.map(r => `<tr>${cols.map((c, i) => `<td${c.right ? ' class="tr"' : ''}>${cellContentHTML(c, r[i])}</td>`).join('')}</tr>`).join('')
@@ -467,6 +568,9 @@ function resetReportFilters(tab) {
     setVal('spSearch', ''); setVal('spCategory', ''); setVal('repSpendFrom', today); setVal('repSpendTo', today);
     setVal('repFrom', today); setVal('repTo', today);
   }
+
+  // Reset juga mengembalikan urutan tanggal ke bawaan
+  if (tab in dateSort) dateSort[tab] = null;
 
   fetchReportData();
 }
@@ -927,6 +1031,8 @@ async function exportReportExcel(tab) {
 function initReportPage() {
   if (!document.getElementById('reportTabs')) return;
 
+  ensureSortStyle();
+
   const today = localDateStr();
   ['repFrom', 'repTo', 'repSpendFrom', 'repSpendTo', 'stFrom', 'stTo'].forEach(id => {
     const el = document.getElementById(id);
@@ -951,6 +1057,7 @@ window.filterIncomeReport = filterIncomeReport;
 window.filterExpenseReport = filterExpenseReport;
 window.filterStockReport = filterStockReport;
 window.resetReportFilters = resetReportFilters;
+window.toggleDateSort = toggleDateSort;
 window.exportReportPdf = exportReportPdf;
 window.exportReportExcel = exportReportExcel;
 

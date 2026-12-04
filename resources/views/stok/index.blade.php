@@ -167,24 +167,74 @@
     width: auto;
     padding: 8px 18px;
 }
+/* ── Perapian tampilan ───────────────────────────────── */
+.panel.sb-card { padding:0; overflow:hidden; }
+.sb-head {
+    display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;
+    background:#1f5c3a; padding:10px 20px;
+}
+.sb-head h3 { margin:0; padding:0; border:0; color:#fff; font-size:16px; }
+.sb-tambah {
+    min-height:38px; padding:0 16px; border:0; border-radius:10px; cursor:pointer;
+    background:#fff; color:#1f5c3a; font:inherit; font-size:14px; font-weight:600;
+}
+.sb-body { padding:16px 20px 20px; }
+.sb-card table, .sb-riwayat table { width:100%; border-collapse:collapse; }
+.sb-card thead th, .sb-riwayat thead th {
+    background:#e8efea; color:#17211b; font-weight:700; font-size:13px;
+    padding:12px 10px; border-bottom:2px solid #c5d3c9;
+}
+.sb-table { table-layout:fixed; min-width:820px; }
+.sb-table th:nth-child(1) { width:32%; text-align:left; }
+.sb-table th:nth-child(2) { width:26%; text-align:center; }
+.sb-table th:nth-child(4) { width:13%; text-align:center; }
+.sb-table th:nth-child(5) { width:13%; }
+.sb-table th:nth-child(6) { width:16%; }
+/* Satuan dipindah ke samping nama */
+.sb-table th:nth-child(3), #stokStatusBody td:nth-child(3):not(:last-child) { display:none; }
+#stokStatusBody td { padding:9px 10px; vertical-align:middle; border-bottom:1px solid #d9e2db; overflow-wrap:anywhere; }
+#stokStatusBody td:nth-child(2), #stokStatusBody td:nth-child(4), #stokStatusBody td:nth-child(5) { text-align:center; }
+.sb-satuan {
+    display:inline-block; margin-left:8px; padding:2px 8px; border-radius:10px;
+    background:#f1f5f9; color:#64748b; font-size:12px; font-weight:500;
+}
+.sb-stok { display:inline-flex; align-items:center; gap:8px; }
+.sb-angka { min-width:40px; text-align:center; }
+.stock-status-badge { display:inline-block; padding:4px 12px; border-radius:99px; }
+.stock-status-badge.badge-success { background:#e3f1e7; color:#1f6b42; }
+.stock-status-badge.badge-warning { background:#fef3c7; color:#92400e; }
+.stock-status-badge.badge-danger  { background:#fee2e2; color:#b91c1c; }
+.btn-action-edit, .btn-action-delete {
+    width:34px; height:34px; padding:0; font-size:0;
+    display:inline-flex; align-items:center; justify-content:center;
+}
+.btn-action-edit::before, .btn-action-delete::before {
+    content:""; width:16px; height:16px; background:currentColor;
+    -webkit-mask:var(--ikon) center / contain no-repeat; mask:var(--ikon) center / contain no-repeat;
+}
+.btn-action-edit   { --ikon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2020h4L19%209l-4-4L4%2016zM13%207l4%204%27/%3E%3C/svg%3E"); color:#1f5c3a; }
+.btn-action-delete { --ikon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%207h16M9%207V4h6v3M6%207l1%2013h10l1-13M10%2011v5M14%2011v5%27/%3E%3C/svg%3E"); }
+
+/* Tombol - dan + tanpa warna */
+#stokStatusBody .btn-icon-add, #stokStatusBody .btn-icon-minus,
+#stokStatusBody .btn-icon-add:hover, #stokStatusBody .btn-icon-minus:hover {
+    background:#fff; border-color:#d5ded8; color:var(--ink,#1e293b);
+}
+#stokStatusBody .btn-icon-add:hover, #stokStatusBody .btn-icon-minus:hover { background:#f8fafc; }
 </style>
 
 {{-- Daftar bahan baku --}}
-<div class="panel">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
-        <h3 id="stokListTitle" style="margin:0;">Daftar &amp; Status Stok Bahan Baku</h3>
-
-        <button type="button" class="btn btn-primary"
-                style="width:auto;padding:8px 14px;white-space:nowrap;"
-                onclick="openTambahStokModal()">
-            + Tambah Bahan
-        </button>
+<div class="panel sb-card">
+    <div class="sb-head">
+        <h3 id="stokListTitle">Daftar &amp; Status Stok Bahan Baku</h3>
+        <button type="button" class="sb-tambah" onclick="openTambahStokModal()">+ Tambah Bahan</button>
     </div>
 
+    <div class="sb-body">
     <div id="stokMessage" style="margin-bottom:10px;"></div>
 
     <div style="overflow-x:auto;">
-        <table>
+        <table class="sb-table">
             <thead>
                 <tr>
                     <th>Nama Bahan</th>
@@ -200,10 +250,11 @@
             </tbody>
         </table>
     </div>
+    </div>
 </div>
 
 {{-- Riwayat pergerakan stok --}}
-<div class="panel">
+<div class="panel sb-riwayat">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
         <h3 style="margin:0;">Riwayat Stok</h3>
 
@@ -435,5 +486,43 @@
         </div>
     </div>
 </div>
+
+<script>
+// Susun ulang baris dari stok.js: satuan ke samping nama, tombol - dan + mengapit angka stok
+(function () {
+    const body = document.getElementById('stokStatusBody');
+    function susun() {
+        body.querySelectorAll('tr').forEach(function (tr) {
+            const td = tr.children;
+            if (td.length < 6 || tr.dataset.rapi) return;
+            tr.dataset.rapi = '1';
+
+            const satuan = document.createElement('span');
+            satuan.className = 'sb-satuan';
+            satuan.textContent = td[2].textContent.trim();
+            td[0].appendChild(satuan);
+
+            const wrap = document.createElement('div');
+            wrap.className = 'sb-stok';
+            const angka = document.createElement('span');
+            angka.className = 'sb-angka';
+            while (td[1].firstChild) angka.appendChild(td[1].firstChild);
+            const kurang = tr.querySelector('.btn-icon-minus');
+            const tambah = tr.querySelector('.btn-icon-add');
+            if (kurang) { kurang.title = 'Kurangi stok'; wrap.appendChild(kurang); }
+            wrap.appendChild(angka);
+            if (tambah) { tambah.title = 'Tambah stok'; wrap.appendChild(tambah); }
+            td[1].appendChild(wrap);
+
+            [['.btn-action-edit', 'Ubah'], ['.btn-action-delete', 'Hapus']].forEach(function (a) {
+                const b = tr.querySelector(a[0]);
+                if (b) { b.title = a[1]; b.setAttribute('aria-label', a[1]); }
+            });
+        });
+    }
+    new MutationObserver(susun).observe(body, { childList: true, subtree: true });
+    susun();
+})();
+</script>
 
 @endsection

@@ -4,14 +4,71 @@
 @section('page-title', 'Transaksi Pembayaran')
 
 @section('content')
+<style>
+#riwayatPage { padding:18px 20px 20px; }
+#riwayatPage .cat-tabs { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 16px; padding:0; border:0; }
+#riwayatPage .cat-tab { min-height:38px; padding:0 16px; border:0; border-radius:10px; background:#f1f5f2; color:#4b5750; font-weight:600; }
+#riwayatPage .cat-tab:hover { background:#e4ede7; color:#1f5c3a; }
+#riwayatPage .cat-tab.active { background:#1f5c3a; color:#fff; }
+#riwayatPage button:focus, #riwayatPage input:focus, #riwayatPage select:focus { outline:none; box-shadow:none; }
+#riwayatPage button:focus-visible, #riwayatPage input:focus, #riwayatPage select:focus { outline:2px solid #8fbfa0; }
+#riwayatPage button { transform:none !important; }
+#riwayatPage .hist-filter-card { margin:0; padding:0; border:0; background:transparent; box-shadow:none; }
+#riwayatPage .filter-grid { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; }
+#riwayatPage .filter-item { flex:1 1 140px; min-width:0; }
+#riwayatPage .filter-search { flex:2.4 1 220px; }
+#riwayatPage .filter-action { flex:0 0 auto; }
+#riwayatPage .filter-item input, #riwayatPage .filter-item select, #riwayatPage .btn-reset { height:38px; width:100%; box-sizing:border-box; border-radius:8px; }
+#riwayatPage .tx-date[hidden], .tx-semua[hidden] { display:none; }
+.tx-semua { text-align:center; margin-top:14px; }
+
+/* Tabel: semua judul dan isi rata tengah, lebar kolom tetap */
+#riwayatPage .hist-table { width:100%; min-width:900px; table-layout:fixed; border-collapse:collapse; }
+#riwayatPage .hist-table th, #riwayatPage .hist-table td { text-align:center !important; vertical-align:middle; padding:0 6px; overflow-wrap:anywhere; }
+#riwayatPage .hist-table th { height:44px; background:#e8efea; color:#17211b; font-size:13px; font-weight:700; border:0; }
+#riwayatPage .hist-table td { height:60px; border-bottom:1px solid #e2e8e3; }
+.hist-table th:nth-child(1) { width:10%; } .hist-table th:nth-child(2) { width:15%; }
+.hist-table th:nth-child(3) { width:10%; } .hist-table th:nth-child(4) { width:12%; }
+.hist-table th:nth-child(5) { width:11%; } .hist-table th:nth-child(6) { width:10%; }
+.hist-table th:nth-child(7) { width:17%; } .hist-table th:nth-child(8) { width:15%; }
+/* Satu jenis huruf; warna status tetap mengikuti aslinya */
+#histBody td, #histBody td *:not(button) { font-family:inherit !important; font-size:13.5px !important; letter-spacing:0 !important; }
+#histBody td:not(:nth-child(7)), #histBody td:not(:nth-child(7)) *:not(button) { color:#17211b !important; font-weight:400 !important; }
+#histBody td:nth-child(4) *, #histBody td:nth-child(6) * { background:none !important; border:0 !important; padding:0 !important; }
+#histBody td:nth-child(7) *:not(button) { font-size:12px !important; white-space:nowrap; }
+/* Tanggal dan jam rata kiri satu sama lain */
+.tx-waktu { display:inline-block; text-align:left; white-space:nowrap; }
+#histBody td:first-child .tx-jam { display:block; color:#64748b !important; font-size:12px !important; }
+#histBody td.empty { padding:28px 6px; color:#64748b !important; }
+#histBody td:last-child button { margin:2px 3px; vertical-align:middle; }
+#histBody td:last-child button.tx-icon {
+    width:34px !important; min-width:34px !important; height:34px !important; padding:0 !important; font-size:0;
+    display:inline-flex; align-items:center; justify-content:center;
+    border:1px solid #d5ded8; border-radius:8px; background:#fff; color:#4b5750;
+}
+#histBody td:last-child button.tx-batal { color:#dc2626; }
+#histBody td:last-child button.tx-icon:hover { background:#f1f5f2; }
+#histBody button.tx-icon::before {
+    content:""; width:16px; height:16px; background:currentColor;
+    -webkit-mask:var(--ikon) center / contain no-repeat; mask:var(--ikon) center / contain no-repeat;
+}
+#histBody button.tx-struk { --ikon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6%203h12v18l-3-2-3%202-3-2-3%202zM9%208h6M9%2012h6%27/%3E%3C/svg%3E"); }
+#histBody button.tx-batal { --ikon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6%206l12%2012M18%206L6%2018%27/%3E%3C/svg%3E"); }
+#histBody button.tx-edit { --ikon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2020h4L19%209l-4-4L4%2016zM13%207l4%204%27/%3E%3C/svg%3E"); }
+#histBody td:last-child button.tx-bayar {
+    width:auto !important; min-width:64px; height:34px; padding:0 14px !important;
+    border:1px solid #1f5c3a; border-radius:8px; background:#1f5c3a; color:#fff;
+    font:600 13px/1 inherit; font-family:inherit;
+}
+/* Tombol selalu berada di dalam kolom Aksi, di tengah */
+#histBody td:last-child:not(.empty) > div { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; margin:0; }
+#histBody td:last-child:not(.empty) > div button { margin:0; }
+</style>
+
 <div class="panel" id="riwayatPage"
      data-list-url="{{ route('riwayat.data', [], false) }}"
      data-menu-url="{{ route('riwayat.menu-options', [], false) }}"
      data-pay-url="{{ url('/riwayat', [], false) }}">
-  <div class="panel-header-row">
-    <h3>Transaksi Pembayaran</h3>
-  </div>
-
   {{-- Tab Filter Status Pembayaran --}}
   <div class="cat-tabs" id="histTabs">
     <button class="cat-tab active" data-f="semua" onclick="setHistFilter('semua')">Semua Transaksi</button>
@@ -20,12 +77,24 @@
     <button class="cat-tab" data-f="batal" onclick="setHistFilter('batal')">Dibatalkan</button>
   </div>
 
+  <div class="tx-body">
   {{-- Area Filter dan Pencarian Berlabel Eksplisit --}}
   <div class="hist-filter-card">
     <div class="filter-grid">
       <div class="filter-item filter-search">
         <label for="fSearch">Cari Transaksi</label>
         <input id="fSearch" type="text" placeholder="Ketik invoice atau nama pelanggan..." oninput="renderHistory()">
+      </div>
+
+      <div class="filter-item">
+        <label for="fPeriode">Periode</label>
+        <select id="fPeriode" onchange="txPeriode(this.value)">
+          <option value="today" selected>Hari ini</option>
+          <option value="week">7 hari terakhir</option>
+          <option value="month">Bulan ini</option>
+          <option value="all">Semua</option>
+          <option value="custom">Pilih tanggal</option>
+        </select>
       </div>
 
       <div class="filter-item">
@@ -47,19 +116,19 @@
         </select>
       </div>
 
-      <div class="filter-item">
+      <div class="filter-item tx-date" hidden>
         <label for="fFrom">Dari Tanggal</label>
         <input id="fFrom" type="date" onchange="onDateFilterChange()">
       </div>
 
-      <div class="filter-item">
+      <div class="filter-item tx-date" hidden>
         <label for="fTo">Sampai Tanggal</label>
         <input id="fTo" type="date" onchange="onDateFilterChange()">
       </div>
 
       <div class="filter-item filter-action">
         <label>&nbsp;</label>
-        <button class="btn btn-outline btn-reset" onclick="resetHistFilter()" title="Hapus semua kriteria filter">
+        <button class="btn btn-outline btn-reset" onclick="resetHistFilter(); txPeriode('today')" title="Hapus semua kriteria filter">
           Reset Filter
         </button>
       </div>
@@ -77,14 +146,18 @@
           <th>Tipe Layanan</th>
           <th>Total Tagihan</th>
           <th>Metode Bayar</th>
-          <th>Status Pembayaran</th>
-          <th style="text-align:center;">Aksi</th>
+          <th>Status</th>
+          <th>Aksi</th>
         </tr>
       </thead>
       <tbody id="histBody">
         <tr><td colspan="8" class="empty">Memuat data transaksi...</td></tr>
       </tbody>
     </table>
+  </div>
+  <div class="tx-semua" id="txSemua" hidden>
+    <button type="button" class="btn btn-outline" style="width:auto;" onclick="txPeriode('all')">Lihat semua transaksi</button>
+  </div>
   </div>
 </div>
 
@@ -282,6 +355,73 @@
     <button class="btn btn-primary" style="width:100%;" onclick="closeAlertModal()">OK</button>
   </div>
 </div>
+
+<script>
+(function () {
+    const periode = document.getElementById('fPeriode');
+    const dari = document.getElementById('fFrom');
+    const sampai = document.getElementById('fTo');
+    const body = document.getElementById('histBody');
+    const semua = document.getElementById('txSemua');
+
+    // Tanggal lokal (bukan UTC) dalam format YYYY-MM-DD
+    function ymd(d) {
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    function isiTanggal(p) {
+        periode.value = p;
+        document.querySelectorAll('#riwayatPage .tx-date').forEach(function (el) { el.hidden = p !== 'custom'; });
+        if (p === 'custom') return;
+        const now = new Date();
+        let awal = new Date(now);
+        if (p === 'week') awal.setDate(now.getDate() - 6);
+        if (p === 'month') awal = new Date(now.getFullYear(), now.getMonth(), 1);
+        dari.value = p === 'all' ? '' : ymd(awal);
+        sampai.value = p === 'all' ? '' : ymd(now);
+    }
+    window.txPeriode = function (p) {
+        isiTanggal(p);
+        if (typeof onDateFilterChange === 'function') onDateFilterChange();
+        rapikan();
+    };
+
+    // Rapikan baris yang dibuat oleh JavaScript halaman ini
+    function rapikan() {
+        body.querySelectorAll('tr').forEach(function (tr) {
+            if (tr.children.length < 8) return;
+            const waktu = tr.children[0];
+            if (!waktu.children.length && waktu.textContent.includes(', ')) {
+                const bagian = waktu.textContent.split(', ');
+                const jam = document.createElement('span');
+                jam.className = 'tx-jam';
+                jam.textContent = bagian[1];
+                const blok = document.createElement('span');
+                blok.className = 'tx-waktu';
+                blok.textContent = bagian[0];
+                blok.appendChild(jam);
+                waktu.textContent = '';
+                waktu.appendChild(blok);
+            }
+            tr.lastElementChild.querySelectorAll('button').forEach(function (b) {
+                const teks = b.textContent.trim();
+                if (teks === 'Bayar') { b.classList.add('tx-bayar'); return; }
+                const jenis = { Struk: 'tx-struk', Batalkan: 'tx-batal', Edit: 'tx-edit', Ubah: 'tx-edit' }[teks];
+                if (!jenis) return;
+                b.classList.add('tx-icon', jenis);
+                b.title = teks;
+                b.setAttribute('aria-label', teks);
+            });
+        });
+        const kosong = body.querySelector('td.empty');
+        semua.hidden = !(kosong && periode.value === 'today' && !kosong.textContent.includes('Memuat'));
+    }
+    new MutationObserver(rapikan).observe(body, { childList: true, subtree: true });
+
+    // Bawaan: hari ini
+    isiTanggal('today');
+    window.addEventListener('load', function () { txPeriode('today'); });
+})();
+</script>
 
 @push('scripts')
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
