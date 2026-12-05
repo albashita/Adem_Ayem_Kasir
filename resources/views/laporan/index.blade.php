@@ -112,13 +112,37 @@
   #reportTabs #spTable th:nth-child(4) { width: 46%; }
   #reportTabs #spTable th:nth-child(5) { width: 18%; }
 
-  #reportTabs #stTable th:nth-child(1) { width: 15%; }
-  #reportTabs #stTable th:nth-child(2) { width: 20%; }
-  #reportTabs #stTable th:nth-child(3) { width: 9%; }
-  #reportTabs #stTable th:nth-child(4) { width: 11%; }
-  #reportTabs #stTable th:nth-child(5) { width: 10%; }
-  #reportTabs #stTable th:nth-child(6) { width: 24%; }
-  #reportTabs #stTable th:nth-child(7) { width: 11%; }
+  /* Rincian pergerakan (8 kolom) */
+  #reportTabs #stTable th:nth-child(1) { width: 14%; }
+  #reportTabs #stTable th:nth-child(2) { width: 18%; }
+  #reportTabs #stTable th:nth-child(3) { width: 8%; }
+  #reportTabs #stTable th:nth-child(4) { width: 10%; }
+  #reportTabs #stTable th:nth-child(5) { width: 9%; }
+  #reportTabs #stTable th:nth-child(6) { width: 9%; }
+  #reportTabs #stTable th:nth-child(7) { width: 22%; }
+  #reportTabs #stTable th:nth-child(8) { width: 10%; }
+
+  /* Ringkasan per barang (8 kolom) */
+  #reportTabs #stSumTable { min-width: 760px; }
+  #reportTabs #stSumTable th:nth-child(1) { width: 6%; }
+  #reportTabs #stSumTable th:nth-child(2) { width: 28%; }
+  #reportTabs #stSumTable th:nth-child(3) { width: 10%; }
+  #reportTabs #stSumTable th:nth-child(4) { width: 12%; }
+  #reportTabs #stSumTable th:nth-child(5),
+  #reportTabs #stSumTable th:nth-child(6),
+  #reportTabs #stSumTable th:nth-child(7),
+  #reportTabs #stSumTable th:nth-child(8) { width: 11%; }
+  #reportTabs #stSumTable td:nth-child(8) { font-weight: 700; }
+
+  /* Tab kecil Ringkasan / Rincian */
+  #reportTabs .st-views { display: flex; flex-wrap: wrap; gap: 24px; border-bottom: 1px solid var(--rp-line); margin-top: -2px; }
+  #reportTabs .st-view-btn {
+    border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--rp-muted);
+    padding: 6px 2px 10px; margin-bottom: -1px; border-bottom: 2px solid transparent; cursor: pointer;
+  }
+  #reportTabs .st-view-btn:hover { color: var(--rp-green); }
+  #reportTabs .st-view-btn.active { color: var(--rp-green); border-bottom-color: var(--rp-green); }
+  #reportTabs .rpt-note { font-size: 12.5px; color: var(--rp-muted); margin-top: -6px; }
 
   /* ---------- Label warna ---------- */
   .pill, .cat-badge {
@@ -151,9 +175,12 @@
 
   {{-- Tab + tombol ekspor (berlaku untuk tab yang sedang dibuka) --}}
   <div class="report-tabs" id="reportTabBar" role="tablist" aria-label="Jenis laporan">
-    <button type="button" class="report-tab active" data-tab="stok" onclick="switchReportTab('stok')">Stock</button>
-    <button type="button" class="report-tab" data-tab="pemasukan" onclick="switchReportTab('pemasukan')">Pemasukan</button>
+    <button type="button" class="report-tab active" data-tab="pemasukan" onclick="switchReportTab('pemasukan')">Pemasukan</button>
     <button type="button" class="report-tab" data-tab="pengeluaran" onclick="switchReportTab('pengeluaran')">Pengeluaran</button>
+    <button type="button" class="report-tab" data-tab="stok" data-solo="1" onclick="switchReportTab('stok')">Stock</button>
+    <button type="button" class="report-tab" data-tab="stok" data-kat="makanan" style="display:none;" onclick="setStockKategori('makanan')">Makanan</button>
+    <button type="button" class="report-tab" data-tab="stok" data-kat="minuman" style="display:none;" onclick="setStockKategori('minuman')">Minuman</button>
+    <button type="button" class="report-tab" data-tab="stok" data-kat="gudang" style="display:none;" onclick="setStockKategori('gudang')">Gudang</button>
     <div class="report-tab-actions">
       <button type="button" class="btn btn-primary btn-compact" onclick="exportActiveReportPdf()">Unduh PDF</button>
       <button type="button" class="btn btn-outline btn-compact" onclick="exportActiveReportExcel()">Unduh Excel</button>
@@ -161,7 +188,7 @@
   </div>
 
   {{-- ===================== TAB STOCK ===================== --}}
-  <div id="tab-stok">
+  <div id="tab-stok" style="display:none;">
     <div class="rpt-stack">
 
       <div class="rpt-toolbar">
@@ -169,7 +196,7 @@
           <label class="rpt-sr" for="stSearch">Cari</label>
           <input type="search" id="stSearch" placeholder="Cari nama barang…" oninput="filterStockReport()">
         </div>
-        <div class="t-select">
+        <div class="t-select" id="stTypeWrap">
           <label class="rpt-sr" for="stType">Jenis</label>
           <select id="stType" onchange="filterStockReport()">
             <option value="">Semua jenis</option>
@@ -182,15 +209,22 @@
         <button type="button" class="btn btn-outline btn-compact" onclick="resetReportFilters('stok')">Reset</button>
       </div>
 
+      <div class="st-views" role="tablist" aria-label="Tampilan stok">
+        <button type="button" class="st-view-btn active" data-view="ringkasan" onclick="setStockView('ringkasan')">Ringkasan per barang</button>
+        <button type="button" class="st-view-btn" data-view="rincian" onclick="setStockView('rincian')">Rincian pergerakan</button>
+      </div>
+
       <div class="rpt-period" id="stPeriod"></div>
 
-      <div class="rpt-wrap"><table class="rpt" id="stTable"></table></div>
+      <div class="rpt-wrap" id="stWrapSum"><table class="rpt" id="stSumTable"></table></div>
+      <div class="rpt-wrap" id="stWrapDet" style="display:none;"><table class="rpt" id="stTable"></table></div>
+      <div class="rpt-note" id="stNote">Sisa = Stok Awal + Masuk &minus; Keluar.</div>
 
     </div>
   </div>
 
   {{-- ===================== TAB PEMASUKAN ===================== --}}
-  <div id="tab-pemasukan" style="display:none;">
+  <div id="tab-pemasukan">
     <div class="rpt-stack">
 
       <div class="rpt-toolbar">

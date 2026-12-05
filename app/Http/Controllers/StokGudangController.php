@@ -89,6 +89,7 @@ class StokGudangController extends Controller
             'nama_barang' => 'required|string|max:100',
             'satuan'      => 'required|string|max:30',
             'stok_awal'   => 'required|numeric|min:0',
+            'kategori'    => 'required|in:makanan,minuman,gudang',
         ], [
             'nama_barang.required' => 'Nama bahan wajib diisi.',
             'nama_barang.max'      => 'Nama bahan maksimal 100 karakter.',
@@ -96,14 +97,33 @@ class StokGudangController extends Controller
             'satuan.max'           => 'Satuan maksimal 30 karakter.',
             'stok_awal.required'   => 'Stok awal wajib diisi.',
             'stok_awal.min'        => 'Stok awal tidak boleh negatif.',
+            'kategori.required'    => 'Kategori wajib dipilih.',
+            'kategori.in'          => 'Kategori tidak valid.',
         ]);
 
         $bahan = DB::transaction(function () use ($validated) {
-            return StokGudang::create([
+            $baru = StokGudang::create([
                 'nama_barang'   => $validated['nama_barang'],
                 'satuan'        => $validated['satuan'],
                 'stok_saat_ini' => $validated['stok_awal'],
+                'kategori'      => $validated['kategori'],
             ]);
+
+            // Stok awal ikut tercatat di Riwayat & Laporan sebagai barang masuk
+            if ((float) $validated['stok_awal'] > 0) {
+                RiwayatStokGudang::create([
+                    'stok_gudang_id'       => $baru->id_stok_gudang,
+                    'nama_barang_snapshot' => $baru->nama_barang,
+                    'tanggal'              => now()->toDateString(),
+                    'masuk'                => $validated['stok_awal'],
+                    'keluar'               => 0,
+                    'sisa_sebelumnya'      => 0,
+                    'sisa'                 => $validated['stok_awal'],
+                    'satuan'               => $baru->satuan,
+                ]);
+            }
+
+            return $baru;
         });
 
         return response()->json([
@@ -122,11 +142,14 @@ class StokGudangController extends Controller
         $validated = $request->validate([
             'nama_barang' => 'required|string|max:100',
             'satuan'      => 'required|string|max:30',
+            'kategori'    => 'required|in:makanan,minuman,gudang',
         ], [
             'nama_barang.required' => 'Nama bahan wajib diisi.',
             'nama_barang.max'      => 'Nama bahan maksimal 100 karakter.',
             'satuan.required'      => 'Satuan wajib diisi.',
             'satuan.max'           => 'Satuan maksimal 30 karakter.',
+            'kategori.required'    => 'Kategori wajib dipilih.',
+            'kategori.in'          => 'Kategori tidak valid.',
         ]);
 
         DB::transaction(function () use ($stokGudang, $validated) {

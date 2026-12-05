@@ -63,6 +63,92 @@
 /* Tombol selalu berada di dalam kolom Aksi, di tengah */
 #histBody td:last-child:not(.empty) > div { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; margin:0; }
 #histBody td:last-child:not(.empty) > div button { margin:0; }
+
+/* ===== POPUP BARU: Ubah Menu Pesanan & Struk Pembayaran ===== */
+.modal-box.pop { width:100%; max-width:540px; padding:28px; border:0; border-radius:20px; box-shadow:0 24px 60px rgba(0,0,0,.28); display:flex; flex-direction:column; gap:18px; }
+.modal-box.pop-struk { max-width:460px; }
+.pop-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+.modal-box .pop-title { margin:0; font-size:22px; font-weight:800; letter-spacing:-.01em; color:var(--ink); text-align:left; }
+.pop-x { width:36px; height:36px; flex:none; display:flex; align-items:center; justify-content:center; border:1px solid var(--line); border-radius:10px; background:#fff; color:#5b665f; cursor:pointer; }
+.pop-x:hover { background:#f4f7f5; }
+.pop-lbl { font-size:12px; font-weight:700; color:#3a463f; text-transform:uppercase; letter-spacing:.04em; }
+.pop-meta { display:flex; align-items:center; gap:10px; margin-top:8px; font-size:13px; color:var(--muted); }
+.pop-inv { font-family:'Courier New',monospace; font-size:12px; font-weight:700; color:#17512f; background:#e3f1e8; padding:3px 10px; border-radius:999px; }
+.pop-ok { display:inline-block; margin-top:8px; font-size:12px; font-weight:700; color:#17512f; background:#e3f1e8; padding:4px 10px; border-radius:999px; }
+.pop-select { display:block; width:100%; min-height:46px; margin-top:8px; padding:0 14px; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--ink); font-family:inherit; font-size:14px; }
+
+/* daftar menu di popup ubah pesanan */
+.edit-rows { margin-top:8px; padding:0 14px; border:1px solid #e3e9e5; border-radius:14px; max-height:260px; overflow-y:auto; }
+.edit-rows .empty { padding:18px 0; }
+.edit-row { display:grid; grid-template-columns:minmax(0,1fr) auto 84px 32px; gap:12px; align-items:center; padding:12px 0; border-bottom:1px solid #e3e9e5; }
+.edit-row:last-child { border-bottom:0; }
+.edit-row .n { font-size:14px; font-weight:800; }
+.edit-row .u { margin-top:2px; font-size:12px; color:var(--muted); }
+.edit-stp { display:flex; align-items:center; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+.edit-stp button { width:32px; height:34px; border:0; background:#f6f8f6; color:var(--brand); font-size:16px; font-weight:800; cursor:pointer; }
+.edit-stp b { min-width:34px; text-align:center; font-size:14px; }
+.edit-lt { text-align:right; font-size:14px; font-weight:800; font-variant-numeric:tabular-nums; }
+.edit-rm { width:32px; height:32px; display:flex; align-items:center; justify-content:center; border:0; border-radius:9px; background:none; color:var(--danger); cursor:pointer; }
+.edit-rm:hover { background:#f8e9e6; }
+
+/* ringkasan total */
+.pop-sum { display:flex; flex-direction:column; gap:10px; padding:14px 18px; background:#f4f8f5; border:1px solid #e3ebe6; border-radius:14px; }
+.pop-sum .r { display:flex; justify-content:space-between; font-size:13px; color:#5b665f; }
+.pop-sum .t { display:flex; justify-content:space-between; align-items:baseline; padding-top:10px; border-top:1px solid #dce6df; font-size:15px; font-weight:700; }
+.pop-sum .t b { font-size:24px; font-weight:800; color:var(--brand); font-variant-numeric:tabular-nums; }
+
+/* tombol bawah popup */
+.pop-foot { display:flex; gap:12px; }
+.pop-btn { min-height:46px; padding:0 24px; border:1.5px solid var(--line); border-radius:12px; background:#fff; color:var(--ink); font-family:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+.pop-btn:hover { background:#f4f7f5; }
+.pop-btn.pop-primary { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; border:0; background:var(--brand); color:#fff; font-weight:800; }
+.pop-btn.pop-primary:hover { background:var(--brand-dark); }
+.pop-btn:disabled { opacity:.6; cursor:not-allowed; }
+
+/* struk: kertas putih di atas alas abu-abu */
+.pop-tray { padding:18px; background:#f1f4f2; border-radius:14px; }
+.pop-tray .receipt-onscreen { margin:0; padding:22px 20px; background:#fff; border:1px solid #e3e9e5; border-radius:8px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
+
+/* Popup Batalkan Pesanan: gaya sama dengan popup Menu */
+#cancelOrderModal { background:rgba(22,40,30,.48); }
+.bt-box { box-sizing:border-box; width:100%; max-width:560px; max-height:94vh; overflow-y:auto; padding:24px 28px 22px; border-radius:18px; background:#fff; box-shadow:0 24px 60px rgba(10,30,20,.28); color:#17211b; font-family:'Plus Jakarta Sans',sans-serif; text-align:left; }
+.bt-box * { box-sizing:border-box; }
+.bt-head { position:relative; padding:0 32px 16px; border-bottom:1px solid #edf1ee; text-align:center; }
+.bt-box .bt-head h3 { margin:0; padding:0; border:0; color:#1f5c3a; font-size:22px; font-weight:800; line-height:1.3; text-align:center; }
+.bt-sub { margin-top:2px; color:#6b756f; font-size:13px; }
+.bt-x { position:absolute; top:-2px; right:-4px; width:30px; height:30px; padding:0; border:0; background:transparent; color:#4b5750; font-size:22px; line-height:1; cursor:pointer; }
+.bt-form { display:flex; flex-direction:column; gap:16px; padding-top:18px; }
+.bt-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.bt-form label { display:block; margin:0 0 5px; color:#17211b; font-size:13px; font-weight:700; }
+.bt-form select, .bt-form input { width:100%; height:44px; margin:0; padding:0 14px; border:1px solid #e0e6e2; border-radius:10px; background-color:#fff; color:#17211b; font-family:inherit; font-size:14px; }
+.bt-form select { padding-right:36px; -webkit-appearance:none; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2317211b' stroke-width='1.6'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 14px center; cursor:pointer; }
+.bt-form select:focus, .bt-form input:focus { outline:0; border-color:#2f7d50; box-shadow:0 0 0 3px rgba(47,125,80,.18); }
+.bt-form .error-msg { margin:0; }
+.bt-form .error-msg:empty { display:none; }
+.bt-foot { display:flex; justify-content:flex-end; gap:10px; margin-top:18px; padding-top:16px; border-top:1px solid #edf1ee; }
+.bt-btn { height:42px; margin:0; padding:0 22px; border:1px solid #dce3de; border-radius:10px; background:#fff; color:#17211b; font-family:inherit; font-size:14px; font-weight:700; white-space:nowrap; cursor:pointer; }
+.bt-btn-merah { border-color:#c62828; background:#c62828; color:#fff; }
+.bt-btn:disabled { opacity:.6; cursor:not-allowed; }
+
+/* Pemberitahuan (pengganti popup Berhasil / Perhatian) */
+#alertModal { position:fixed !important; inset:20px 24px auto auto !important; width:auto !important; height:auto !important; min-height:0 !important; padding:0 !important; background:transparent !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; z-index:10050 !important; }
+.tx-toast { display:flex; align-items:center; gap:10px; box-sizing:border-box; max-width:min(400px,calc(100vw - 32px)); padding:12px 10px 12px 12px; border:1px solid #d9e2db; border-radius:12px; background:#fff; box-shadow:0 10px 30px rgba(15,40,28,.16); color:#17211b; font-size:13px; font-weight:600; line-height:1.4; animation:tx-masuk .25s ease; }
+.tx-toast #alertModalMsg { margin:0; color:inherit; font-size:13px; text-align:left; }
+.tx-toast-ikon { display:flex; flex:none; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%; background:#c62828; color:#fff; font-weight:800; }
+.tx-toast-ikon::before { content:"!"; }
+#alertModal[data-jenis="berhasil"] .tx-toast-ikon { background:#2f7d50; }
+#alertModal[data-jenis="berhasil"] .tx-toast-ikon::before { content:"✓"; }
+#alertModal:not([data-jenis="berhasil"]) .tx-toast { border-color:#f0c4bf; }
+.tx-toast-x { flex:none; width:26px; height:26px; padding:0; border:0; background:transparent; color:#7a857e; font-size:18px; line-height:1; cursor:pointer; }
+@keyframes tx-masuk { from { opacity:0; transform:translateY(-8px); } }
+
+@media (max-width:520px) {
+  .bt-box { padding:20px 16px; }
+  .bt-row { grid-template-columns:1fr; }
+  .modal-box.pop { padding:20px; }
+  .edit-row { grid-template-columns:minmax(0,1fr) auto 32px; }
+  .edit-lt { display:none; }
+}
 </style>
 
 <div class="panel" id="riwayatPage"
@@ -250,109 +336,133 @@
 
 {{-- Modal Edit Pesanan (yang belum dibayar) --}}
 <div id="editOrderModal" class="modal-overlay" style="display:none;" onclick="if(event.target === this) closeEditOrder()">
-  <div class="modal-box" style="max-width:480px;">
-    <div class="modal-close" onclick="closeEditOrder()">✕</div>
+  <div class="modal-box pop">
+    <div class="pop-head">
+      <div>
+        <h3 class="pop-title">Ubah Menu Pesanan</h3>
+        <div class="pop-meta">
+          <span class="pop-inv" id="editOrderInv">-</span>
+          <span id="editOrderCust">Umum</span>
+        </div>
+      </div>
+      <button type="button" class="pop-x" onclick="closeEditOrder()" aria-label="Tutup">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
 
-    <h3 style="margin:0 0 4px;">Ubah Menu Pesanan</h3>
-    <div id="editOrderInfo" style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:10px;"></div>
+    <div>
+      <div class="pop-lbl">Menu dipesan</div>
+      <div class="edit-rows" id="editItemList"></div>
+    </div>
 
-    <div id="editItemList" style="max-height:260px;overflow-y:auto;"></div>
-
-    <div class="field" style="margin-top:12px;">
-      <label for="editAddMenu">Tambah menu</label>
-      <select id="editAddMenu" onchange="addEditItem(this.value)"
-              style="width:100%;padding:9px 12px;border:1px solid #d5ded8;border-radius:8px;background:white;">
+    <label for="editAddMenu">
+      <span class="pop-lbl">Tambah menu</span>
+      <select id="editAddMenu" class="pop-select" onchange="addEditItem(this.value)">
         <option value="">+ Tambah menu...</option>
       </select>
+    </label>
+
+    <div class="pop-sum">
+      <div class="r"><span>Total sebelumnya</span><span id="editOrderPrev">Rp 0</span></div>
+      <div class="t"><span>Total Baru</span><b id="editOrderTotal">Rp 0</b></div>
     </div>
 
-    <div class="change-box" style="margin:12px 0;">
-      <span>Total Baru</span>
-      <b id="editOrderTotal">Rp 0</b>
-    </div>
+    <div class="error-msg" id="editOrderError"></div>
 
-    <div class="error-msg" id="editOrderError" style="margin-bottom:10px;"></div>
-
-    <div class="form-row" style="gap:10px;">
-      <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeEditOrder()">Batal</button>
-      <button type="button" class="btn btn-primary" id="editConfirmBtn" style="flex:2;" onclick="confirmEditOrder()">
-        Simpan Perubahan
-      </button>
+    <div class="pop-foot">
+      <button type="button" class="pop-btn" onclick="closeEditOrder()">Batal</button>
+      <button type="button" class="pop-btn pop-primary" id="editConfirmBtn" onclick="confirmEditOrder()">Simpan Perubahan</button>
     </div>
   </div>
 </div>
 
 {{-- Modal Batalkan Pesanan (yang sudah dibayar) --}}
 <div id="cancelOrderModal" class="modal-overlay" style="display:none;" onclick="if(event.target === this) closeCancelOrder()">
-  <div class="modal-box" style="max-width:440px;">
-    <div class="modal-close" onclick="closeCancelOrder()">✕</div>
-
-    <h3 style="margin:0 0 4px;">Batalkan Pesanan</h3>
-    <div id="cancelOrderInfo" style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:14px;"></div>
-
-    <div class="field">
-      <label for="cancelReason">Alasan</label>
-      <select id="cancelReason" style="width:100%;padding:9px 12px;border:1px solid #d5ded8;border-radius:8px;background:white;">
-        <option value="customer_cancel">Pelanggan batal</option>
-        <option value="wrong_input">Salah input</option>
-        <option value="menu_unavailable">Menu habis</option>
-        <option value="other">Lainnya</option>
-      </select>
+  <div class="bt-box" role="dialog" aria-modal="true" aria-labelledby="batalJudul">
+    <div class="bt-head">
+      <h3 id="batalJudul">Batalkan Pesanan</h3>
+      <div class="bt-sub" id="cancelOrderInfo"></div>
+      <button type="button" class="bt-x" onclick="closeCancelOrder()" aria-label="Tutup">&times;</button>
     </div>
 
-    <div class="field">
-      <label for="cancelNote">Keterangan (wajib jika "Lainnya")</label>
-      <input id="cancelNote" type="text" maxlength="150" placeholder="Contoh: pelanggan pindah meja, pesan ulang">
+    <div class="bt-form">
+      <div class="bt-row">
+        <div>
+          <label for="cancelReason">Alasan</label>
+          <select id="cancelReason">
+            <option value="customer_cancel">Pelanggan batal</option>
+            <option value="wrong_input">Salah input</option>
+            <option value="menu_unavailable">Menu habis</option>
+            <option value="other">Lainnya</option>
+          </select>
+        </div>
+        <div>
+          <label for="cancelRefund">Pengembalian uang</label>
+          <select id="cancelRefund">
+            <option value="cash">Tunai</option>
+            <option value="transfer">Transfer / QRIS</option>
+            <option value="none">Tidak dikembalikan</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label for="cancelNote">Keterangan (wajib jika "Lainnya")</label>
+        <input id="cancelNote" type="text" maxlength="150" placeholder="Contoh: pelanggan pindah meja, pesan ulang">
+      </div>
+
+      <div>
+        <label for="cancelRestoreStock">Kembalikan stok bahan?</label>
+        <select id="cancelRestoreStock">
+          <option value="1">Ya, makanan belum dimasak</option>
+          <option value="0">Tidak, makanan sudah dimasak</option>
+        </select>
+      </div>
+
+      <div class="error-msg" id="cancelOrderError"></div>
     </div>
 
-    <div class="field">
-      <label for="cancelRefund">Pengembalian uang</label>
-      <select id="cancelRefund" style="width:100%;padding:9px 12px;border:1px solid #d5ded8;border-radius:8px;background:white;">
-        <option value="cash">Tunai</option>
-        <option value="transfer">Transfer / QRIS</option>
-        <option value="none">Tidak dikembalikan</option>
-      </select>
-    </div>
-
-    <div class="field">
-      <label for="cancelRestoreStock">Kembalikan stok bahan?</label>
-      <select id="cancelRestoreStock" style="width:100%;padding:9px 12px;border:1px solid #d5ded8;border-radius:8px;background:white;">
-        <option value="1">Ya, makanan belum dimasak</option>
-        <option value="0">Tidak, makanan sudah dimasak</option>
-      </select>
-    </div>
-
-    <div class="error-msg" id="cancelOrderError" style="margin-bottom:10px;"></div>
-
-    <div class="form-row" style="gap:10px;">
-      <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeCancelOrder()">Kembali</button>
-      <button type="button" class="btn btn-primary" id="cancelConfirmBtn"
-              style="flex:1;background:#dc2626;border-color:#dc2626;" onclick="confirmCancelOrder()">
-        Batalkan Pesanan
-      </button>
+    <div class="bt-foot">
+      <button type="button" class="bt-btn" onclick="closeCancelOrder()">Kembali</button>
+      <button type="button" class="bt-btn bt-btn-merah" id="cancelConfirmBtn" onclick="confirmCancelOrder()">Batalkan Pesanan</button>
     </div>
   </div>
 </div>
 
 {{-- Modal Struk Pembayaran --}}
 <div id="receiptModal" class="modal-overlay" style="display:none;">
-  <div class="modal-box">
-    <div class="modal-close" onclick="closeReceiptModal()">✕</div>
-    <h3 style="margin-top:0;">Struk Pembayaran</h3>
-    <div class="receipt-onscreen" id="receiptModalBody"></div>
-    <div class="form-row" style="margin-top:10px;">
-      <button class="btn btn-primary" style="flex:1;" onclick="printLastReceipt()">Cetak Struk</button>
+  <div class="modal-box pop pop-struk">
+    <div class="pop-head">
+      <div>
+        <h3 class="pop-title">Struk Pembayaran</h3>
+        <span class="pop-ok">Sudah Bayar</span>
+      </div>
+      <button type="button" class="pop-x" onclick="closeReceiptModal()" aria-label="Tutup">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
     </div>
-    <button class="btn btn-outline" style="width:100%;margin-top:8px;" onclick="closeReceiptModal()">Tutup</button>
+
+    <div class="pop-tray">
+      <div class="receipt-onscreen" id="receiptModalBody"></div>
+    </div>
+
+    <div class="pop-foot">
+      <button type="button" class="pop-btn" onclick="closeReceiptModal()">Tutup</button>
+      <button type="button" class="pop-btn pop-primary" onclick="printLastReceipt()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-6h16v6h-3M7 14h10v7H7z"/></svg>
+        Cetak Struk
+      </button>
+    </div>
   </div>
 </div>
 
-{{-- Modal Alert / Notifikasi --}}
+{{-- Pemberitahuan: melayang di kanan atas, hilang sendiri --}}
 <div id="alertModal" class="modal-overlay" style="display:none;">
-  <div class="modal-box" style="text-align:center;max-width:360px;">
-    <h3 id="alertModalTitle" style="margin:0 0 8px;">Perhatian</h3>
-    <div id="alertModalMsg" style="font-size:14px;color:var(--muted);margin-bottom:18px;"></div>
-    <button class="btn btn-primary" style="width:100%;" onclick="closeAlertModal()">OK</button>
+  <div class="tx-toast" role="status" aria-live="polite">
+    <span class="tx-toast-ikon" aria-hidden="true"></span>
+    <h3 id="alertModalTitle" hidden>Perhatian</h3>
+    <div id="alertModalMsg"></div>
+    <button type="button" class="tx-toast-x" onclick="closeAlertModal()" aria-label="Tutup">&times;</button>
   </div>
 </div>
 
@@ -420,6 +530,29 @@
     // Bawaan: hari ini
     isiTanggal('today');
     window.addEventListener('load', function () { txPeriode('today'); });
+})();
+</script>
+
+<script>
+// Pemberitahuan menutup sendiri; pesan gagal tampil lebih lama
+(function () {
+    const kotak = document.getElementById('alertModal');
+    const judul = document.getElementById('alertModalTitle');
+    const pesan = document.getElementById('alertModalMsg');
+    let waktu;
+
+    function atur() {
+        clearTimeout(waktu);
+        if (kotak.style.display === 'none') return;
+        const berhasil = !/gagal|perhatian|error|kesalahan/i.test(judul.textContent)
+            && /berhasil|sukses/i.test(judul.textContent + ' ' + pesan.textContent);
+        kotak.dataset.jenis = berhasil ? 'berhasil' : 'gagal';
+        waktu = setTimeout(function () { closeAlertModal(); }, berhasil ? 3000 : 6000);
+    }
+    const pantau = new MutationObserver(atur);
+    pantau.observe(kotak, { attributes: true, attributeFilter: ['style'] });
+    pantau.observe(judul, { childList: true, characterData: true, subtree: true });
+    pantau.observe(pesan, { childList: true, characterData: true, subtree: true });
 })();
 </script>
 

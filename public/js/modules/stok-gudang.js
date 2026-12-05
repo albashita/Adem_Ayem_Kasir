@@ -69,6 +69,10 @@ function sgTodayStr() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+function sgKategoriLabel(k) {
+  return { makanan: 'Makanan', minuman: 'Minuman', gudang: 'Gudang' }[k] || 'Gudang';
+}
+
 function sgShowMsg(msg, isError, elId) {
   const id  = elId || 'sgMessage';
   const el  = document.getElementById(id);
@@ -150,6 +154,7 @@ function sgRenderTable(data, from, to) {
     const id          = row.id_stok_gudang;
     const nama        = row.nama_barang || '';
     const satuan      = row.satuan      || '';
+    const kategori    = row.kategori    || 'gudang';
     const namaEsc     = escapeHTML(nama);
     const satuanEsc   = escapeHTML(satuan);
     // stok_saat_ini bisa berupa string "5.00" dari JSON cast decimal Laravel
@@ -159,7 +164,7 @@ function sgRenderTable(data, from, to) {
       <td style="text-align:center;">${no}</td>
       <td>
         <div style="font-weight:600;">${namaEsc}</div>
-        <div><span class="sg-satuan-badge">${satuanEsc}</span></div>
+        <div><span class="sg-satuan-badge">${satuanEsc}</span><span class="sg-satuan-badge">${sgKategoriLabel(kategori)}</span></div>
       </td>
       <td style="text-align:center;">
         <input type="number" min="0" step="0.01"
@@ -191,7 +196,8 @@ function sgRenderTable(data, from, to) {
           <button type="button" class="btn-action-edit sg-btn-edit"
                   data-id="${id}"
                   data-nama="${namaEsc}"
-                  data-satuan="${satuanEsc}">Ubah</button>
+                  data-satuan="${satuanEsc}"
+                  data-kategori="${kategori}">Ubah</button>
           <button type="button" class="btn-action-delete sg-btn-delete"
                   data-id="${id}"
                   data-nama="${namaEsc}">Hapus</button>
@@ -213,7 +219,8 @@ function initSgTableEvents() {
       const id     = editBtn.dataset.id;
       const nama   = editBtn.dataset.nama   || '';
       const satuan = editBtn.dataset.satuan || '';
-      sgOpenEditBahan(id, nama, satuan);
+      const kategori = editBtn.dataset.kategori || 'gudang';
+      sgOpenEditBahan(id, nama, satuan, kategori);
       return;
     }
 
@@ -375,6 +382,7 @@ function sgOpenTambahBahan() {
   document.getElementById('sgNamaBarangBaru').value  = '';
   document.getElementById('sgSatuanBaru').value      = '';
   document.getElementById('sgStokAwal').value        = '';
+  document.getElementById('sgKategoriBaru').value    = 'gudang';
   document.getElementById('sgTambahError').textContent = '';
   const btn = document.getElementById('sgTambahSaveBtn');
   if (btn) { btn.disabled = false; btn.textContent = 'Simpan'; }
@@ -390,6 +398,7 @@ function sgSaveTambahBahan() {
   const nama     = document.getElementById('sgNamaBarangBaru').value.trim();
   const satuan   = document.getElementById('sgSatuanBaru').value.trim();
   const stokAwal = document.getElementById('sgStokAwal').value;
+  const kategori = document.getElementById('sgKategoriBaru').value;
   const errEl    = document.getElementById('sgTambahError');
   const btn      = document.getElementById('sgTambahSaveBtn');
 
@@ -399,6 +408,7 @@ function sgSaveTambahBahan() {
   if (!satuan)                     { errEl.textContent = 'Satuan wajib diisi.'; return; }
   if (stokAwal === '')             { errEl.textContent = 'Stok awal wajib diisi.'; return; }
   if (parseFloat(stokAwal) < 0)   { errEl.textContent = 'Stok awal tidak boleh negatif.'; return; }
+  if (!kategori)                   { errEl.textContent = 'Kategori wajib dipilih.'; return; }
 
   btn.disabled = true; btn.textContent = 'Menyimpan...';
 
@@ -410,7 +420,7 @@ function sgSaveTambahBahan() {
       'X-Requested-With': 'XMLHttpRequest',
       'Accept': 'application/json',
     },
-    body: JSON.stringify({ nama_barang: nama, satuan, stok_awal: stokAwal }),
+    body: JSON.stringify({ nama_barang: nama, satuan, stok_awal: stokAwal, kategori }),
   })
   .then(async r => {
     const data = await r.json();
@@ -431,10 +441,11 @@ function sgSaveTambahBahan() {
 }
 
 // ─── Modal Edit Bahan ─────────────────────────────────────────────────────────
-function sgOpenEditBahan(id, nama, satuan) {
+function sgOpenEditBahan(id, nama, satuan, kategori) {
   document.getElementById('sgEditBahanId').value     = id;
   document.getElementById('sgEditNamaBahan').value   = nama;
   document.getElementById('sgEditSatuan').value      = satuan;
+  document.getElementById('sgEditKategori').value    = kategori || 'gudang';
   document.getElementById('sgEditError').textContent = '';
   const btn = document.getElementById('sgEditSaveBtn');
   if (btn) { btn.disabled = false; btn.textContent = 'Simpan'; }
@@ -450,6 +461,7 @@ function sgSaveEditBahan() {
   const id     = document.getElementById('sgEditBahanId').value;
   const nama   = document.getElementById('sgEditNamaBahan').value.trim();
   const satuan = document.getElementById('sgEditSatuan').value.trim();
+  const kategori = document.getElementById('sgEditKategori').value;
   const errEl  = document.getElementById('sgEditError');
   const btn    = document.getElementById('sgEditSaveBtn');
 
@@ -470,7 +482,7 @@ function sgSaveEditBahan() {
       'X-Requested-With': 'XMLHttpRequest',
       'Accept': 'application/json',
     },
-    body: JSON.stringify({ nama_barang: nama, satuan }),
+    body: JSON.stringify({ nama_barang: nama, satuan, kategori }),
   })
   .then(async r => {
     const data = await r.json();

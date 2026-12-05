@@ -62,6 +62,21 @@ function catLabel(c) {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : '-';
 }
 
+// Format jumlah stok: angka bulat tanpa desimal, pecahan maksimal 2 angka
+function fmtQty(v) {
+  if (v === null || v === undefined || v === '') return '-';
+  const n = Number(v);
+  if (Number.isNaN(n)) return String(v);
+  return n.toLocaleString('id-ID', { maximumFractionDigits: 2 });
+}
+
+function fmtQtySigned(v, sign) {
+  const n = Number(v || 0);
+  return n ? sign + fmtQty(Math.abs(n)) : '0';
+}
+
+const KAT_LABEL = { makanan: 'Makanan', minuman: 'Minuman', gudang: 'Gudang' };
+
 function searchQuery(id) {
   return (document.getElementById(id)?.value || '').trim().toLowerCase();
 }
@@ -151,15 +166,20 @@ let reportBackendData = {
   pendapatan_bersih: 0,
   orders: [],
   expenses: [],
-  stock_movements: []
+  stock_movements: [],
+  stock_summary: []
 };
+
+// Tab Stock: kategori (admin: makanan/minuman/gudang, owner: '' = gabungan) dan tampilan
+let stokKategori = '';
+let stokView = 'ringkasan';   // 'ringkasan' | 'rincian'
 
 const REPORT_TABS = ['stok', 'pemasukan', 'pengeluaran'];
 const reportExport = {};
-let activeReportTab = 'stok';
+let activeReportTab = 'pemasukan';
 
 const ROLE_TABS = {
-  superadmin:    ['stok', 'pemasukan', 'pengeluaran'],
+  superadmin:    ['pemasukan', 'pengeluaran', 'stok'],
   administrator: ['stok'],
   kasir:         ['pemasukan']
 };
@@ -188,8 +208,9 @@ function switchReportTab(name) {
     if (panel) panel.style.display = t === name ? '' : 'none';
   });
   document.querySelectorAll('.report-tab').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tab === name);
+    btn.classList.toggle('active', btn.dataset.tab === name && (!btn.dataset.kat || btn.dataset.kat === stokKategori));
   });
+  updateStockTabsUi();
 
   // Tab Stock punya rentang tanggal sendiri, jadi ambil ulang data saat berpindah ke/dari Stock
   if (prevTab !== name && (name === 'stok' || prevTab === 'stok')) fetchReportData();
@@ -200,6 +221,10 @@ function applyRoleTabs() {
   document.querySelectorAll('.report-tab').forEach(btn => {
     btn.style.display = allowed.includes(btn.dataset.tab) ? '' : 'none';
   });
+  // Admin: tab Stock dipecah jadi Makanan / Minuman / Gudang. Owner: satu tab Stock gabungan.
+  const isAdmin = reportRole() === 'administrator';
+  document.querySelectorAll('.report-tab[data-kat]').forEach(btn => { btn.style.display = isAdmin ? '' : 'none'; });
+  document.querySelectorAll('.report-tab[data-solo]').forEach(btn => { btn.style.display = isAdmin ? 'none' : ''; });
   // Baris tab tidak pernah disembunyikan: tombol Cetak PDF / Unduh Excel ada di dalamnya
   // dan harus tampil untuk semua role (superadmin, administrator, kasir).
   REPORT_TABS.forEach(t => {
@@ -208,6 +233,33 @@ function applyRoleTabs() {
       if (panel) panel.remove();
     }
   });
+}
+
+// Tampilan tab Stock: tab kategori (admin) dan Ringkasan / Rincian
+function updateStockTabsUi() {
+  document.querySelectorAll('.report-tab[data-kat]').forEach(btn => {
+    btn.classList.toggle('active', activeReportTab === 'stok' && btn.dataset.kat === stokKategori);
+  });
+  document.querySelectorAll('.st-view-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.view === stokView);
+  });
+  const sum = stokView === 'ringkasan';
+  const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
+  show('stWrapSum', sum);
+  show('stNote', sum);
+  show('stWrapDet', !sum);
+  show('stTypeWrap', !sum);   // filter Masuk/Keluar hanya untuk Rincian
+}
+
+function setStockKategori(k) {
+  stokKategori = k || '';
+  if (activeReportTab !== 'stok') switchReportTab('stok');
+  filterStockReport();
+}
+
+function setStockView(v) {
+  stokView = v === 'rincian' ? 'rincian' : 'ringkasan';
+  filterStockReport();
 }
 
 // Sinkronisasi tanggal dari tab pemasukan ke pengeluaran dan sebaliknya
@@ -401,7 +453,7 @@ function filterExpenseReport() {
     Number(e.amount || 0)
   ];
 
-  const getDate = e => e.expense_date;
+  const getDate = e => e.date || e.expense_date;
   const rows = sortForWeb(expenses, 'pengeluaran', getDate).map(toRow);   // layar
   const exportRows = sortForExport(expenses, getDate).map(toRow);         // PDF/Excel: terlama di atas
 
@@ -439,8 +491,71 @@ function filterStockReport() {
   const to   = document.getElementById('stTo')?.value || '';
   const type = document.getElementById('stType')?.value || '';
   const q    = searchQuery('stSearch');
+  const inKat = x => !stokKategori || (x.kategori || x.category) === stokKategori;
 
+  updateStockTabsUi();
+
+  const katName = stokKategori ? KAT_LABEL[stokKategori] : '';
+  const titleBase = katName ? `Laporan Stok ${katName}` : 'Laporan Stok';
+
+  // ---------- RINGKASAN PER BARANG ----------
+  if (stokView === 'ringkasan') {
+    const list = (reportBackendData.stock_summary || [])
+      .filter(s => inKat(s) && (!q || String(s.name || '').toLowerCase().includes(q)))
+      .slice()
+      // Urut sesuai waktu barang ditambahkan: yang terbaru di paling bawah (barang terhapus di akhir)
+      .sort((a, b) => {
+        const ta = a.dibuat ? Date.parse(a.dibuat) : Infinity;
+        const tb = b.dibuat ? Date.parse(b.dibuat) : Infinity;
+        if (ta !== tb) return ta < tb ? -1 : 1;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'id');
+      });
+
+    const cols = [
+      { h: 'No.', width: '50px' },
+      { h: 'Nama Barang' },
+      { h: 'Satuan' },
+      { h: 'Kategori' },
+      { h: 'Stok Awal', type: 'qty', right: true },
+      { h: 'Masuk', type: 'qtyin', right: true },
+      { h: 'Keluar', type: 'qtyout', right: true },
+      { h: 'Sisa', type: 'qty', right: true }
+    ];
+    const rows = list.map((s, i) => [
+      i + 1, s.name || '-', s.unit || '-', KAT_LABEL[s.kategori] || 'Gudang',
+      s.stok_awal, s.masuk, s.keluar, s.sisa
+    ]);
+
+    const sub = `${periodText(from, to)} · ${katName || 'Semua kategori'} · ${list.length} barang${searchNote(q)}`;
+    const footText = `Total: ${list.length} barang`;
+    const empty = 'Belum ada barang pada kategori ini.';
+
+    setText('stPeriod', `${shortPeriod(from, to)} · ${list.length} barang`);
+    renderGenericTable('stSumTable', cols, rows, empty, {
+      label: 'Total', labelSpan: 4, value: `${list.length} barang`, valueSpan: 4, valueRight: true
+    });
+
+    reportExport.stok = {
+      view: 'ringkasan',
+      title: `${titleBase} - Ringkasan per Barang`,
+      pdfTitle: `${titleBase} - Ringkasan per Barang`,
+      subtitle: sub,
+      footText,
+      summary: [{ label: 'Jumlah Barang', value: list.length }],
+      tables: [{
+        title: 'Ringkasan Stok per Barang',
+        cols: plainCols(cols),
+        rows,
+        empty,
+        foot: ['Total', '', '', '', '', '', '', '']
+      }]
+    };
+    return;
+  }
+
+  // ---------- RINCIAN PERGERAKAN ----------
   const moves = (reportBackendData.stock_movements || []).filter(m => {
+    if (!inKat(m)) return false;
     if (type && m.type !== type) return false;
     if (q) {
       const name = String(m.item_name || '').toLowerCase();
@@ -453,24 +568,22 @@ function filterStockReport() {
   const masuk = moves.filter(m => m.type === 'in').length;
   const keluar = moves.filter(m => m.type === 'out').length;
 
-  // Kartu ringkasan tab Stock
-  setText('stKpiIn', masuk);
-  setText('stKpiOut', keluar);
-
   const cols = [
     { h: 'Tanggal', sortKey: 'stok' },
     { h: 'Nama Barang' },
     { h: 'Satuan' },
+    { h: 'Kategori' },
     { h: 'Jenis', type: 'jenis' },
-    { h: 'Jumlah' },
+    { h: 'Jumlah', type: 'qty' },
     { h: 'Keterangan' },
     { h: 'Petugas' }
   ];
 
   const toRow = m => [
-    fmtDateTime(m.date),
+    m.date_only ? fmtDay(String(m.date || '').slice(0, 10)) : fmtDateTime(m.date),
     m.item_name || '-',
     m.unit || '-',
+    KAT_LABEL[m.kategori || m.category] || 'Gudang',
     m.type === 'in' ? 'Masuk' : 'Keluar',
     m.qty,
     m.note || '-',
@@ -482,18 +595,21 @@ function filterStockReport() {
   const exportRows = sortForExport(moves, getDate).map(toRow);     // PDF/Excel: terlama di atas
 
   const typeName = type ? (type === 'in' ? 'Masuk' : 'Keluar') : 'Masuk & keluar';
-  const sub = `${periodText(from, to)} · ${typeName} · ${moves.length} catatan${searchNote(q)}`;
+  const sub = `${periodText(from, to)} · ${katName || 'Semua kategori'} · ${typeName} · ${moves.length} catatan${searchNote(q)}`;
   const footValue = `${masuk} pergerakan masuk · ${keluar} pergerakan keluar`;
   const empty = 'Tidak ada pergerakan stok pada periode ini.';
 
   setText('stPeriod', `${shortPeriod(from, to)} · ${moves.length} catatan`);
   renderGenericTable('stTable', cols, rows, empty, {
-    label: 'Total', labelSpan: 4, value: footValue, valueSpan: 3, valueRight: true
+    label: 'Total', labelSpan: 4, value: footValue, valueSpan: 4, valueRight: true
   });
 
   reportExport.stok = {
-    title: 'Laporan Stok & Pergerakan Barang',
+    view: 'rincian',
+    title: `${titleBase} - Rincian Pergerakan`,
+    pdfTitle: `${titleBase} - Rincian Pergerakan`,
     subtitle: sub,
+    footText: `Total: ${masuk} pergerakan masuk  |  ${keluar} pergerakan keluar`,
     summary: [
       { label: 'Barang Masuk (kali)', value: masuk },
       { label: 'Barang Keluar (kali)', value: keluar }
@@ -503,7 +619,7 @@ function filterStockReport() {
       cols: plainCols(cols),
       rows: exportRows,
       empty,
-      foot: ['Total', '', '', '', footValue, '', '']
+      foot: ['Total', '', '', '', footValue, '', '', '']
     }]
   };
 }
@@ -513,6 +629,9 @@ function filterStockReport() {
 function fmtCellValue(col, v) {
   if (v === null || v === undefined || v === '') return '-';
   if (col.type === 'money') return rupiah(v);
+  if (col.type === 'qty') return fmtQty(v);
+  if (col.type === 'qtyin') return fmtQtySigned(v, '+');
+  if (col.type === 'qtyout') return fmtQtySigned(v, '-');
   return v;
 }
 
@@ -626,7 +745,7 @@ function downloadReportPdf(d, tab) {
     const pageH = doc.internal.pageSize.getHeight();
     const left = 36;
     const right = pageW - 36;
-    const title = PDF_TITLES[tab] || d.title;
+    const title = d.pdfTitle || PDF_TITLES[tab] || d.title;
     const table = d.tables[0];
     const n = table.cols.length;
 
@@ -668,8 +787,7 @@ function downloadReportPdf(d, tab) {
     ];
     let foot;
     if (tab === 'stok') {
-      const [masuk, keluar] = d.summary.map(s => s.value);
-      foot = [[cell(`Total: ${masuk} pergerakan masuk  |  ${keluar} pergerakan keluar`, n, 'left', strong)]];
+      foot = [[cell(d.footText, n, 'left', strong)]];
     } else if (tab === 'pengeluaran') {
       foot = [totalRow(table.foot[0], rupiah(table.foot[n - 1]), strong)];
     } else {
@@ -692,7 +810,9 @@ function downloadReportPdf(d, tab) {
     // ---------- Tabel ----------
     // lebar kolom dalam pt; kolom yang tidak disebut mengisi sisa ruang
     const sizes = {
-      stok:        { 0: 98, 1: 142, 2: 60, 3: 68, 4: 60, 6: 82 },
+      stok:        d.view === 'ringkasan'
+        ? { 0: 30, 2: 60, 3: 70, 4: 62, 5: 62, 6: 62, 7: 62 }
+        : { 0: 92, 1: 128, 2: 50, 3: 62, 4: 56, 5: 52, 7: 74 },
       pemasukan:   { 0: 30, 1: 88, 2: 98, 3: 76, 5: 66, 6: 82 },
       pengeluaran: { 0: 30, 1: 98, 2: 120, 4: 90 }
     }[tab] || {};
@@ -839,8 +959,7 @@ function excelTotals(d, tab) {
   const table = d.tables[0];
   const last = table.cols.length - 1;
   if (tab === 'stok') {
-    const [masuk, keluar] = d.summary.map(s => s.value);
-    return [{ label: `Total: ${masuk} pergerakan masuk  |  ${keluar} pergerakan keluar`, value: null, strong: true }];
+    return [{ label: d.footText, value: null, strong: true }];
   }
   const total = Number(table.foot[last] || 0);
   if (tab === 'pengeluaran') return [{ label: table.foot[0], value: total, strong: true }];
@@ -876,7 +995,7 @@ function buildReportSheet(d, tab) {
   const RUPIAH = '"Rp" #,##0  ';
 
   const widths = ({
-    stok:        [20, 22, 11, 12, 11, 40, 14],
+    stok:        d.view === 'ringkasan' ? [7, 34, 12, 14, 13, 13, 13, 13] : [20, 22, 11, 13, 11, 11, 36, 14],
     pemasukan:   [7, 20, 22, 18, 48, 16, 18],
     pengeluaran: [7, 18, 22, 52, 20]
   }[tab] || table.cols.map(() => 18)).slice();
@@ -915,7 +1034,7 @@ function buildReportSheet(d, tab) {
   put(r, 0, '   ADEM AYEM  ·  DEPOT YU SRI', style({ size: 10, bold: true, color: GREEN }));
   merge(r, 0, n - 1);
   r = newRow(32);
-  put(r, 0, ' ' + (PDF_TITLES[tab] || d.title), style({ size: 20, bold: true }));
+  put(r, 0, ' ' + (d.pdfTitle || PDF_TITLES[tab] || d.title), style({ size: 20, bold: true }));
   merge(r, 0, n - 3);
   put(r, n - 2, `Diunduh: ${stamp}`, side);
   merge(r, n - 2, n - 1);
@@ -933,7 +1052,7 @@ function buildReportSheet(d, tab) {
 
   // ---------- Tabel ----------
   const centered = ['No.', 'Tanggal', 'No. Nota', 'Satuan', 'Jenis', 'Metode', 'Petugas'];
-  if (tab === 'stok') centered.push('Jumlah');
+  if (tab === 'stok') centered.push('Jumlah', 'Kategori', 'Stok Awal', 'Masuk', 'Keluar', 'Sisa');
   const alignOf = c => (c.type === 'money' ? 'right' : centered.includes(c.h) ? 'center' : 'left');
 
   // lebarkan kolom bila isinya lebih panjang (kecuali kolom teks panjang yang dipotong baris)
@@ -1043,7 +1162,10 @@ function initReportPage() {
     if (el) el.value = '';
   });
 
-  const first = allowedTabs()[0];   // urutan tab: Stock, Pemasukan, Pengeluaran
+  stokKategori = reportRole() === 'administrator' ? 'makanan' : '';
+  stokView = 'ringkasan';
+
+  const first = allowedTabs()[0];   // owner: Pemasukan, Pengeluaran, Stock; admin: Stock
   applyRoleTabs();
   activeReportTab = first;
   switchReportTab(first);
@@ -1056,6 +1178,8 @@ window.fetchReportData = fetchReportData;
 window.filterIncomeReport = filterIncomeReport;
 window.filterExpenseReport = filterExpenseReport;
 window.filterStockReport = filterStockReport;
+window.setStockKategori = setStockKategori;
+window.setStockView = setStockView;
 window.resetReportFilters = resetReportFilters;
 window.toggleDateSort = toggleDateSort;
 window.exportReportPdf = exportReportPdf;

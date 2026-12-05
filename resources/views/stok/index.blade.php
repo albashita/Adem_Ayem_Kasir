@@ -221,6 +221,42 @@
     background:#fff; border-color:#d5ded8; color:var(--ink,#1e293b);
 }
 #stokStatusBody .btn-icon-add:hover, #stokStatusBody .btn-icon-minus:hover { background:#f8fafc; }
+/* ── Pemberitahuan: melayang di kanan atas, sama dengan halaman lain ── */
+#stokMessage { position:fixed !important; top:20px; right:24px; z-index:10050; display:flex !important; align-items:center; gap:10px; box-sizing:border-box; max-width:min(380px,calc(100vw - 32px)); margin:0 !important; padding:12px 16px 12px 12px !important; border:1px solid #d9e2db; border-radius:12px; background:#fff; box-shadow:0 10px 30px rgba(15,40,28,.16); color:#17211b; font-size:13px; font-weight:600; line-height:1.4; text-align:left; opacity:0; visibility:hidden; transform:translateY(-8px); pointer-events:none; transition:opacity .2s,transform .2s,visibility .2s; }
+#stokMessage[data-tampil] { opacity:1; visibility:visible; transform:none; }
+#stokMessage::before { content:"✓"; display:flex; flex:none; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%; background:#2f7d50; color:#fff; font-size:13px; font-weight:800; }
+#stokMessage[data-jenis="gagal"] { border-color:#f0c4bf; }
+#stokMessage[data-jenis="gagal"]::before { content:"!"; background:#c62828; }
+#stokMessage > * { margin:0 !important; padding:0 !important; border:0 !important; background:transparent !important; color:inherit !important; font-size:inherit !important; }
+
+/* ── Popup: gaya sama dengan popup halaman lain ── */
+#stokItemModal, #stockInModal, #stockOutModal, #deleteStokModal { background:rgba(22,40,30,.48); }
+.sk-box { box-sizing:border-box; position:relative; width:100%; max-width:480px; max-height:94vh; overflow-y:auto; padding:24px 28px 22px; border-radius:18px; background:#fff; box-shadow:0 24px 60px rgba(10,30,20,.28); color:#17211b; font-family:'Plus Jakarta Sans',sans-serif; text-align:left; }
+.sk-box * { box-sizing:border-box; }
+.sk-x { position:absolute; top:22px; right:22px; width:30px; height:30px; padding:0; border:0; background:transparent; color:#4b5750; font-size:22px; line-height:1; cursor:pointer; }
+.sk-box .modal-head { margin:0 0 18px; padding:0 32px 16px; border-bottom:1px solid #edf1ee; text-align:center; }
+.sk-box h3 { margin:0; padding:0; border:0; color:#1f5c3a; font-size:22px; font-weight:800; line-height:1.3; text-align:center; }
+.sk-box .modal-sub { margin-top:2px; color:#6b756f; font-size:13px; font-weight:400; }
+.sk-box .modal-sub:empty { display:none; }
+.sk-box .field { margin:0 0 16px; }
+.sk-box .field label { display:block; margin:0 0 5px; color:#17211b; font-size:13px; font-weight:700; text-transform:none; letter-spacing:0; }
+.sk-box .field input, .sk-box .field select { width:100%; height:44px; margin:0; padding:0 14px; border:1px solid #e0e6e2; border-radius:10px; background-color:#fff; color:#17211b; font-family:inherit; font-size:14px; }
+.sk-box .field select { padding-right:36px; -webkit-appearance:none; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2317211b' stroke-width='1.6'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 14px center; cursor:pointer; }
+.sk-box .field input:focus, .sk-box .field select:focus { outline:0; border-color:#2f7d50; box-shadow:0 0 0 3px rgba(47,125,80,.18); }
+.sk-box .field small { display:block; margin-top:4px; color:#6b756f; font-size:12px; }
+.sk-box .error-msg:empty { display:none; }
+.sk-box .modal-actions { display:flex; justify-content:flex-end; gap:10px; margin:4px 0 0; padding-top:16px; border-top:1px solid #edf1ee; }
+.sk-btn { height:42px; margin:0; padding:0 22px; border:1px solid #dce3de; border-radius:10px; background:#fff; color:#17211b; font-family:inherit; font-size:14px; font-weight:700; white-space:nowrap; cursor:pointer; }
+.sk-utama { border-color:#1f5c3a; background:#1f5c3a; color:#fff; }
+.sk-merah { border-color:#c62828; background:#c62828; color:#fff; }
+.sk-btn:disabled { opacity:.6; cursor:not-allowed; }
+.sk-box.sk-hapus { max-width:440px; padding-bottom:28px; text-align:center; }
+.sk-hapus h3 { padding:0 32px; }
+.sk-tanya { margin:24px 0 28px; color:#56625a; font-size:14px; line-height:1.6; }
+.sk-tanya strong { color:#17211b; }
+.sk-box.sk-hapus .modal-actions { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:0; border:0; }
+.sk-hapus .sk-btn { height:52px; }
+@media (max-width:520px) { .sk-box { padding:20px 16px; } }
 </style>
 
 {{-- Daftar bahan baku --}}
@@ -305,17 +341,10 @@
 
 {{-- Modal tambah / ubah bahan --}}
 <div id="stokItemModal" class="modal-overlay" style="display:none;" onclick="if(event.target === this) closeStokItemModal()">
-    <div class="modal-box">
-        <div class="modal-close" onclick="closeStokItemModal()">✕</div>
+    <div class="sk-box">
+        <button type="button" class="sk-x" onclick="closeStokItemModal()" aria-label="Tutup">&times;</button>
 
         <div class="modal-head">
-            <div class="modal-icon modal-icon-green">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-                    <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-                    <line x1="12" y1="22.08" x2="12" y2="12"></line>
-                </svg>
-            </div>
             <h3 id="stokFormTitle">Tambah Bahan Baru</h3>
         </div>
 
@@ -327,7 +356,7 @@
 
         <div class="field">
             <label for="iUnit">Satuan <span style="color:var(--danger)">*</span></label>
-            <select id="iUnit" style="width:100%;padding:9px 12px;border:1px solid #d5ded8;border-radius:8px;background:white;font-size:14px;">
+            <select id="iUnit">
                 <option value="">-- Pilih Satuan --</option>
                 <option value="gram">gram</option>
                 <option value="liter">liter</option>
@@ -356,24 +385,18 @@
         <div id="stokItemError" class="error-msg" style="margin-bottom:10px;"></div>
 
         <div class="modal-actions">
-            <button type="button" class="btn btn-outline" onclick="closeStokItemModal()">Batal</button>
-            <button type="button" class="btn btn-primary" id="iSaveBtn" onclick="saveInventoryItem()">Simpan</button>
+            <button type="button" class="sk-btn" onclick="closeStokItemModal()">Batal</button>
+            <button type="button" class="sk-btn sk-utama" id="iSaveBtn" onclick="saveInventoryItem()">Simpan</button>
         </div>
     </div>
 </div>
 
 {{-- Modal stok masuk --}}
 <div id="stockInModal" class="modal-overlay" style="display:none;" onclick="if(event.target === this) closeStockIn()">
-    <div class="modal-box">
-        <div class="modal-close" onclick="closeStockIn()">✕</div>
+    <div class="sk-box">
+        <button type="button" class="sk-x" onclick="closeStockIn()" aria-label="Tutup">&times;</button>
 
         <div class="modal-head">
-            <div class="modal-icon modal-icon-green">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-                    <line x1="12" y1="5" x2="12" y2="19"></line>
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-            </div>
             <h3>Tambah Stok</h3>
             <div id="stockInName" class="modal-sub"></div>
         </div>
@@ -385,8 +408,7 @@
 
         <div class="field">
             <label for="stockInSource">Sumber</label>
-            <select id="stockInSource"
-                    style="width:100%;padding:9px 12px;border:1px solid #d5ded8;border-radius:8px;background:white;">
+            <select id="stockInSource">
                 <option value="purchase">Pembelian</option>
                 <option value="harvest">Panen</option>
                 <option value="gift">Pemberian</option>
@@ -402,23 +424,18 @@
         <div class="error-msg" id="stockInError"></div>
 
         <div class="modal-actions">
-            <button type="button" class="btn btn-outline" onclick="closeStockIn()">Batal</button>
-            <button type="button" class="btn btn-primary" id="stockInSaveBtn" onclick="confirmStockIn()">Simpan</button>
+            <button type="button" class="sk-btn" onclick="closeStockIn()">Batal</button>
+            <button type="button" class="sk-btn sk-utama" id="stockInSaveBtn" onclick="confirmStockIn()">Simpan</button>
         </div>
     </div>
 </div>
 
 {{-- Modal stok keluar (kurangi stok) --}}
 <div id="stockOutModal" class="modal-overlay" style="display:none;" onclick="if(event.target === this) closeStockOut()">
-    <div class="modal-box">
-        <div class="modal-close" onclick="closeStockOut()">✕</div>
+    <div class="sk-box">
+        <button type="button" class="sk-x" onclick="closeStockOut()" aria-label="Tutup">&times;</button>
 
         <div class="modal-head">
-            <div class="modal-icon modal-icon-orange">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-            </div>
             <h3>Kurangi Stok</h3>
             <div id="stockOutName" class="modal-sub"></div>
         </div>
@@ -430,8 +447,7 @@
 
         <div class="field">
             <label for="stockOutReason">Alasan</label>
-            <select id="stockOutReason"
-                    style="width:100%;padding:9px 12px;border:1px solid #d5ded8;border-radius:8px;background:white;">
+            <select id="stockOutReason">
                 <option value="used">Terpakai/terjual</option>
                 <option value="spoiled">Busuk/rusak</option>
                 <option value="expired">Kadaluarsa</option>
@@ -448,41 +464,23 @@
         <div class="error-msg" id="stockOutError"></div>
 
         <div class="modal-actions">
-            <button type="button" class="btn btn-outline" onclick="closeStockOut()">Batal</button>
-            <button type="button" class="btn btn-primary" id="stockOutSaveBtn"
-                    style="background:#c2410c;border-color:#c2410c;" onclick="confirmStockOut()">Simpan</button>
+            <button type="button" class="sk-btn" onclick="closeStockOut()">Batal</button>
+            <button type="button" class="sk-btn sk-utama" id="stockOutSaveBtn" onclick="confirmStockOut()">Simpan</button>
         </div>
     </div>
 </div>
 
 {{-- Modal Konfirmasi Hapus Bahan/Barang --}}
-<div id="deleteStokModal" class="modal-overlay" style="display:none;" onclick="if(event.target === this) closeDeleteStokModal()">
-    <div class="modal-box" style="max-width:420px;text-align:center;">
-        <div class="modal-close" onclick="closeDeleteStokModal()">✕</div>
-
-        <div class="modal-icon modal-icon-red">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="3 6 5 6 21 6"></polyline>
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                <line x1="10" y1="11" x2="10" y2="17"></line>
-                <line x1="14" y1="11" x2="14" y2="17"></line>
-            </svg>
+<div id="deleteStokModal" class="modal-overlay" style="display:none;" onclick="if(event.target===this)closeDeleteStokModal()">
+    <div class="sk-box sk-hapus">
+        <button type="button" class="sk-x" onclick="closeDeleteStokModal()" aria-label="Tutup">&times;</button>
+        <h3>Hapus Bahan</h3>
+        <div class="sk-tanya">
+            Yakin ingin menghapus bahan <strong id="deleteStockItemName"></strong>?
         </div>
-
-        <h3 style="margin:0 0 10px;font-size:18px;font-weight:700;color:var(--ink, #1e293b);">Hapus Barang?</h3>
-
-        <p style="color:#64748b;font-size:14px;line-height:1.5;margin:0 0 22px;">
-            Apakah Anda yakin ingin menghapus barang <strong id="deleteStockItemName"></strong>?
-        </p>
-
-        <div class="modal-actions" style="justify-content:center;margin-top:0;">
-            <button type="button" class="btn btn-outline" id="btnCancelDeleteStock" onclick="closeDeleteStokModal()">
-                Batal
-            </button>
-            <button type="button" class="btn btn-primary" id="btnConfirmDeleteStock"
-                    style="background:#dc2626;border-color:#dc2626;" onclick="executeDeleteStock()">
-                Ya, Hapus
-            </button>
+        <div class="modal-actions">
+            <button type="button" class="sk-btn" id="btnCancelDeleteStock" onclick="closeDeleteStokModal()">Batal</button>
+            <button type="button" class="sk-btn sk-merah" id="btnConfirmDeleteStock" onclick="executeDeleteStock()">Ya, Hapus</button>
         </div>
     </div>
 </div>
@@ -522,6 +520,28 @@
     }
     new MutationObserver(susun).observe(body, { childList: true, subtree: true });
     susun();
+})();
+</script>
+
+<script>
+// Tampilkan pemberitahuan sebentar lalu sembunyikan sendiri
+(function () {
+    ['stokMessage'].forEach(function (id) {
+        const pesan = document.getElementById(id);
+        if (!pesan) return;
+        pesan.setAttribute('role', 'status');
+        let waktu;
+        new MutationObserver(function () {
+            clearTimeout(waktu);
+            const teks = pesan.textContent.trim();
+            if (!teks) { pesan.removeAttribute('data-tampil'); return; }
+            const berhasil = /berhasil|sukses|disimpan|tersimpan|ditambahkan|diperbarui|dihapus/i.test(teks)
+                && !/gagal|tidak|belum/i.test(teks);
+            pesan.dataset.jenis = berhasil ? 'berhasil' : 'gagal';
+            pesan.setAttribute('data-tampil', '');
+            waktu = setTimeout(function () { pesan.removeAttribute('data-tampil'); }, berhasil ? 3000 : 6000);
+        }).observe(pesan, { childList: true, characterData: true, subtree: true });
+    });
 })();
 </script>
 

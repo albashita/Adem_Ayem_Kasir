@@ -73,6 +73,12 @@
     #profileModal .pf-modal-body { padding:18px 22px; font-size:13px; }
     #profileModal .field { margin-bottom:8px; }
     #profileModal .field input { height:38px; padding-top:0; padding-bottom:0; font-size:13px; }
+    /* Pemberitahuan: melayang di kanan atas, sama dengan halaman lain */
+    #profileMsg { position:fixed !important; top:20px; right:24px; z-index:10050; display:flex !important; align-items:center; gap:10px; box-sizing:border-box; max-width:min(380px,calc(100vw - 32px)); margin:0 !important; padding:12px 16px 12px 12px !important; border:1px solid #d9e2db; border-radius:12px; background:#fff; box-shadow:0 10px 30px rgba(15,40,28,.16); color:#17211b !important; font-size:13px; font-weight:600; line-height:1.4; text-align:left; opacity:0; visibility:hidden; transform:translateY(-8px); pointer-events:none; transition:opacity .2s,transform .2s,visibility .2s; }
+    #profileMsg[data-tampil] { opacity:1; visibility:visible; transform:none; }
+    #profileMsg::before { content:"✓"; display:flex; flex:none; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%; background:#2f7d50; color:#fff; font-size:13px; font-weight:800; }
+    #profileMsg[data-jenis="gagal"] { border-color:#f0c4bf; }
+    #profileMsg[data-jenis="gagal"]::before { content:"!"; background:#c62828; }
 </style>
 
 <div class="pf-grid">
@@ -113,7 +119,7 @@
             </div>
         </div>
 
-        <div class="error-msg" id="profileMsg" style="color:var(--brand)"></div>
+        <div class="error-msg" id="profileMsg" role="status" aria-live="polite"></div>
 
         <button type="button" class="btn btn-primary btn-compact pf-edit"
                 onclick="editProfile(true)">
@@ -121,6 +127,23 @@
         </button>
     </section>
 </div>
+
+<script>
+    // Tampilkan pemberitahuan sebentar lalu sembunyikan sendiri
+    (function () {
+        const pesan = document.getElementById('profileMsg');
+        let waktu;
+        new MutationObserver(function () {
+            clearTimeout(waktu);
+            const teks = pesan.textContent.trim();
+            if (!teks) { pesan.removeAttribute('data-tampil'); return; }
+            const berhasil = /berhasil|sukses|diperbarui|disimpan/i.test(teks) && !/gagal|tidak/i.test(teks);
+            pesan.dataset.jenis = berhasil ? 'berhasil' : 'gagal';
+            pesan.setAttribute('data-tampil', '');
+            waktu = setTimeout(function () { pesan.removeAttribute('data-tampil'); }, berhasil ? 3000 : 6000);
+        }).observe(pesan, { childList: true, characterData: true, subtree: true });
+    })();
+</script>
 
 <script>
     // Samakan nama di "Detail Akun" jika nama di panel kiri diperbarui tanpa reload

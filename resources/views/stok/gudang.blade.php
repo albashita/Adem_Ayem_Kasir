@@ -264,6 +264,42 @@
 
 /* Jarak dari tepi kanan */
 #sgPanelStok thead th:last-child, #sgTableBody td:last-child:not(:first-child) { padding-right:48px; }
+/* ── Pemberitahuan: melayang di kanan atas, sama dengan halaman lain ── */
+#sgMessage, #sgRwMessage { position:fixed !important; top:20px; right:24px; z-index:10050; display:flex !important; align-items:center; gap:10px; box-sizing:border-box; max-width:min(380px,calc(100vw - 32px)); margin:0 !important; padding:12px 16px 12px 12px !important; border:1px solid #d9e2db; border-radius:12px; background:#fff; box-shadow:0 10px 30px rgba(15,40,28,.16); color:#17211b; font-size:13px; font-weight:600; line-height:1.4; text-align:left; opacity:0; visibility:hidden; transform:translateY(-8px); pointer-events:none; transition:opacity .2s,transform .2s,visibility .2s; }
+#sgMessage[data-tampil], #sgRwMessage[data-tampil] { opacity:1; visibility:visible; transform:none; }
+#sgMessage::before, #sgRwMessage::before { content:"✓"; display:flex; flex:none; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%; background:#2f7d50; color:#fff; font-size:13px; font-weight:800; }
+#sgMessage[data-jenis="gagal"], #sgRwMessage[data-jenis="gagal"] { border-color:#f0c4bf; }
+#sgMessage[data-jenis="gagal"]::before, #sgRwMessage[data-jenis="gagal"]::before { content:"!"; background:#c62828; }
+#sgMessage > *, #sgRwMessage > * { margin:0 !important; padding:0 !important; border:0 !important; background:transparent !important; color:inherit !important; font-size:inherit !important; }
+
+/* ── Popup: gaya sama dengan popup halaman lain ── */
+#sgModalTambahBahan, #sgModalEditBahan, #sgModalHapus { background:rgba(22,40,30,.48); }
+.sk-box { box-sizing:border-box; position:relative; width:100%; max-width:480px; max-height:94vh; overflow-y:auto; padding:24px 28px 22px; border-radius:18px; background:#fff; box-shadow:0 24px 60px rgba(10,30,20,.28); color:#17211b; font-family:'Plus Jakarta Sans',sans-serif; text-align:left; }
+.sk-box * { box-sizing:border-box; }
+.sk-x { position:absolute; top:22px; right:22px; width:30px; height:30px; padding:0; border:0; background:transparent; color:#4b5750; font-size:22px; line-height:1; cursor:pointer; }
+.sk-box .modal-head { margin:0 0 18px; padding:0 32px 16px; border-bottom:1px solid #edf1ee; text-align:center; }
+.sk-box h3 { margin:0; padding:0; border:0; color:#1f5c3a; font-size:22px; font-weight:800; line-height:1.3; text-align:center; }
+.sk-box .modal-sub { margin-top:2px; color:#6b756f; font-size:13px; font-weight:400; }
+.sk-box .modal-sub:empty { display:none; }
+.sk-box .field { margin:0 0 16px; }
+.sk-box .field label { display:block; margin:0 0 5px; color:#17211b; font-size:13px; font-weight:700; text-transform:none; letter-spacing:0; }
+.sk-box .field input, .sk-box .field select { width:100%; height:44px; margin:0; padding:0 14px; border:1px solid #e0e6e2; border-radius:10px; background-color:#fff; color:#17211b; font-family:inherit; font-size:14px; }
+.sk-box .field select { padding-right:36px; -webkit-appearance:none; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2317211b' stroke-width='1.6'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 14px center; cursor:pointer; }
+.sk-box .field input:focus, .sk-box .field select:focus { outline:0; border-color:#2f7d50; box-shadow:0 0 0 3px rgba(47,125,80,.18); }
+.sk-box .field small { display:block; margin-top:4px; color:#6b756f; font-size:12px; }
+.sk-box .error-msg:empty { display:none; }
+.sk-box .modal-actions { display:flex; justify-content:flex-end; gap:10px; margin:4px 0 0; padding-top:16px; border-top:1px solid #edf1ee; }
+.sk-btn { height:42px; margin:0; padding:0 22px; border:1px solid #dce3de; border-radius:10px; background:#fff; color:#17211b; font-family:inherit; font-size:14px; font-weight:700; white-space:nowrap; cursor:pointer; }
+.sk-utama { border-color:#1f5c3a; background:#1f5c3a; color:#fff; }
+.sk-merah { border-color:#c62828; background:#c62828; color:#fff; }
+.sk-btn:disabled { opacity:.6; cursor:not-allowed; }
+.sk-box.sk-hapus { max-width:440px; padding-bottom:28px; text-align:center; }
+.sk-hapus h3 { padding:0 32px; }
+.sk-tanya { margin:24px 0 28px; color:#56625a; font-size:14px; line-height:1.6; }
+.sk-tanya strong { color:#17211b; }
+.sk-box.sk-hapus .modal-actions { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:0; border:0; }
+.sk-hapus .sk-btn { height:52px; }
+@media (max-width:520px) { .sk-box { padding:20px 16px; } }
 </style>
 
 {{-- Panel Stok Gudang --}}
@@ -419,15 +455,10 @@
 
 {{-- Modal Tambah Bahan --}}
 <div id="sgModalTambahBahan" class="modal-overlay" style="display:none;" onclick="if(event.target===this)sgCloseTambahBahan()">
-    <div class="modal-box" style="max-width:420px;">
-        <div class="modal-close" onclick="sgCloseTambahBahan()">✕</div>
+    <div class="sk-box">
+        <button type="button" class="sk-x" onclick="sgCloseTambahBahan()" aria-label="Tutup">&times;</button>
 
         <div class="modal-head">
-            <div class="modal-icon modal-icon-green">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2 7h14l-2-7"/>
-                </svg>
-            </div>
             <h3>Tambah Bahan</h3>
         </div>
 
@@ -447,28 +478,31 @@
             <small style="color:#64748b;font-size:12px;">Nilai ini menjadi saldo awal bahan.</small>
         </div>
 
+        <div class="field">
+            <label for="sgKategoriBaru">Kategori <span style="color:var(--danger)">*</span></label>
+            <select id="sgKategoriBaru">
+                <option value="makanan">Makanan</option>
+                <option value="minuman">Minuman</option>
+                <option value="gudang" selected>Gudang</option>
+            </select>
+        </div>
+
         <div id="sgTambahError" class="error-msg" style="margin-bottom:10px;"></div>
 
         <div class="modal-actions">
-            <button type="button" class="btn btn-outline" onclick="sgCloseTambahBahan()">Batal</button>
-            <button type="button" class="btn btn-primary" id="sgTambahSaveBtn" onclick="sgSaveTambahBahan()">Simpan</button>
+            <button type="button" class="sk-btn" onclick="sgCloseTambahBahan()">Batal</button>
+            <button type="button" class="sk-btn sk-utama" id="sgTambahSaveBtn" onclick="sgSaveTambahBahan()">Simpan</button>
         </div>
     </div>
 </div>
 
 {{-- Modal Edit Bahan --}}
 <div id="sgModalEditBahan" class="modal-overlay" style="display:none;" onclick="if(event.target===this)sgCloseEditBahan()">
-    <div class="modal-box" style="max-width:420px;">
-        <div class="modal-close" onclick="sgCloseEditBahan()">✕</div>
+    <div class="sk-box">
+        <button type="button" class="sk-x" onclick="sgCloseEditBahan()" aria-label="Tutup">&times;</button>
 
         <div class="modal-head">
-            <div class="modal-icon modal-icon-green">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                </svg>
-            </div>
-            <h3>Edit Bahan</h3>
+            <h3>Ubah Bahan</h3>
         </div>
 
         <input type="hidden" id="sgEditBahanId">
@@ -483,39 +517,36 @@
             <input id="sgEditSatuan" type="text" maxlength="30" placeholder="Satuan">
         </div>
 
+        <div class="field">
+            <label for="sgEditKategori">Kategori <span style="color:var(--danger)">*</span></label>
+            <select id="sgEditKategori">
+                <option value="makanan">Makanan</option>
+                <option value="minuman">Minuman</option>
+                <option value="gudang">Gudang</option>
+            </select>
+        </div>
+
         <div id="sgEditError" class="error-msg" style="margin-bottom:10px;"></div>
 
         <div class="modal-actions">
-            <button type="button" class="btn btn-outline" onclick="sgCloseEditBahan()">Batal</button>
-            <button type="button" class="btn btn-primary" id="sgEditSaveBtn" onclick="sgSaveEditBahan()">Simpan</button>
+            <button type="button" class="sk-btn" onclick="sgCloseEditBahan()">Batal</button>
+            <button type="button" class="sk-btn sk-utama" id="sgEditSaveBtn" onclick="sgSaveEditBahan()">Simpan</button>
         </div>
     </div>
 </div>
 
 {{-- Modal Konfirmasi Hapus --}}
 <div id="sgModalHapus" class="modal-overlay" style="display:none;" onclick="if(event.target===this)sgCloseHapus()">
-    <div class="modal-box" style="max-width:420px;text-align:center;">
-        <div class="modal-close" onclick="sgCloseHapus()">✕</div>
-
-        <div class="modal-icon modal-icon-red" style="margin:0 auto 14px;">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="3 6 5 6 21 6"/>
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                <line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>
-            </svg>
+    <div class="sk-box sk-hapus">
+        <button type="button" class="sk-x" onclick="sgCloseHapus()" aria-label="Tutup">&times;</button>
+        <h3>Hapus Bahan</h3>
+        <div class="sk-tanya">
+            Yakin ingin menghapus bahan <strong id="sgHapusNama"></strong>?<br>
+            Riwayat pencatatan bahan ini akan tetap tersimpan.
         </div>
-
-        <h3 style="margin:0 0 10px;font-size:18px;font-weight:700;color:var(--ink,#1e293b);">Hapus Bahan?</h3>
-        <p style="color:#64748b;font-size:14px;line-height:1.5;margin:0 0 6px;">
-            Apakah Anda yakin ingin menghapus bahan <strong id="sgHapusNama"></strong>?
-        </p>
-        <p style="color:#94a3b8;font-size:12.5px;margin:0 0 20px;">Riwayat pencatatan bahan ini akan tetap tersimpan.</p>
-
-        <div class="modal-actions" style="justify-content:center;margin-top:0;">
-            <button type="button" class="btn btn-outline" onclick="sgCloseHapus()">Batal</button>
-            <button type="button" class="btn btn-primary" id="sgHapusConfirmBtn"
-                    style="background:#dc2626;border-color:#dc2626;"
-                    onclick="sgKonfirmasiHapus()">Ya, Hapus</button>
+        <div class="modal-actions">
+            <button type="button" class="sk-btn" onclick="sgCloseHapus()">Batal</button>
+            <button type="button" class="sk-btn sk-merah" id="sgHapusConfirmBtn" onclick="sgKonfirmasiHapus()">Ya, Hapus</button>
         </div>
     </div>
 </div>
@@ -531,6 +562,28 @@
     }
     new MutationObserver(label).observe(body, { childList: true, subtree: true });
     label();
+})();
+</script>
+
+<script>
+// Tampilkan pemberitahuan sebentar lalu sembunyikan sendiri
+(function () {
+    ['sgMessage', 'sgRwMessage'].forEach(function (id) {
+        const pesan = document.getElementById(id);
+        if (!pesan) return;
+        pesan.setAttribute('role', 'status');
+        let waktu;
+        new MutationObserver(function () {
+            clearTimeout(waktu);
+            const teks = pesan.textContent.trim();
+            if (!teks) { pesan.removeAttribute('data-tampil'); return; }
+            const berhasil = /berhasil|sukses|disimpan|tersimpan|ditambahkan|diperbarui|dihapus/i.test(teks)
+                && !/gagal|tidak|belum/i.test(teks);
+            pesan.dataset.jenis = berhasil ? 'berhasil' : 'gagal';
+            pesan.setAttribute('data-tampil', '');
+            waktu = setTimeout(function () { pesan.removeAttribute('data-tampil'); }, berhasil ? 3000 : 6000);
+        }).observe(pesan, { childList: true, characterData: true, subtree: true });
+    });
 })();
 </script>
 

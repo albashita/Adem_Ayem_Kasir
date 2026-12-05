@@ -1306,3 +1306,8 @@ body.print-receipt-mode #receiptPrint{display:block;}
   color: var(--brand);
   font-size: 20px;
 }
+
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}

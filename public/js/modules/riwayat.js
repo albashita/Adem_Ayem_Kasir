@@ -43,6 +43,12 @@ let editingOrder = null;
 let editItems = [];
 let menuOptions = null;
 
+// Ikon tempat sampah untuk tombol hapus menu di popup ubah pesanan
+const ICON_TRASH =
+  '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+
 // Helper modal alert
 function triggerHistAlert(message, title = 'Perhatian') {
   const alertModal = document.getElementById('alertModal');
@@ -318,8 +324,11 @@ async function openEditOrder(id) {
   if (!editingOrder || editingOrder.status !== 'ditunda') return;
 
   editItems = (editingOrder.items || []).map(normItem);
-  document.getElementById('editOrderInfo').textContent =
-    `${editingOrder.no} · ${editingOrder.customer || 'Umum'}`;
+
+  // Judul popup: nomor invoice, nama pelanggan, dan total sebelum diubah
+  document.getElementById('editOrderInv').textContent = editingOrder.no || '-';
+  document.getElementById('editOrderCust').textContent = editingOrder.customer || 'Umum';
+  document.getElementById('editOrderPrev').textContent = rupiah(editingOrder.total || 0);
   document.getElementById('editOrderError').textContent = '';
   renderEditItems();
   document.getElementById('editOrderModal').style.display = 'flex';
@@ -343,19 +352,25 @@ function closeEditOrder() {
 function renderEditItems() {
   const box = document.getElementById('editItemList');
   if (!editItems.length) {
-    box.innerHTML = '<div class="empty" style="padding:14px;">Belum ada menu. Tambahkan menu di bawah.</div>';
+    box.innerHTML = '<div class="empty">Belum ada menu. Tambahkan menu di bawah.</div>';
   } else {
-    box.innerHTML = editItems.map((it, i) => `
-      <div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eef2ef;">
-        <div style="flex:1;min-width:0;">
-          <div style="font-weight:600;font-size:13px;">${escapeMenuHTML(it.name)}</div>
-          <div style="font-size:12px;color:var(--muted);">${rupiah(it.price)}</div>
+    box.innerHTML = editItems.map((it, i) => {
+      const nama = escapeMenuHTML(it.name);
+      return `
+      <div class="edit-row">
+        <div>
+          <div class="n">${nama}</div>
+          <div class="u">${rupiah(it.price)}</div>
         </div>
-        <button type="button" class="btn btn-outline btn-compact" onclick="changeEditQty(${i}, -1)">−</button>
-        <b style="min-width:22px;text-align:center;">${it.qty}</b>
-        <button type="button" class="btn btn-outline btn-compact" onclick="changeEditQty(${i}, 1)">+</button>
-        <button type="button" class="btn btn-compact" style="background:#fff5f5;border:1px solid #fca5a5;color:#dc2626;" onclick="removeEditItem(${i})" title="Hapus menu">✕</button>
-      </div>`).join('');
+        <div class="edit-stp">
+          <button type="button" onclick="changeEditQty(${i}, -1)" aria-label="Kurangi ${nama}">−</button>
+          <b>${it.qty}</b>
+          <button type="button" onclick="changeEditQty(${i}, 1)" aria-label="Tambah ${nama}">+</button>
+        </div>
+        <div class="edit-lt">${rupiah(it.price * it.qty)}</div>
+        <button type="button" class="edit-rm" onclick="removeEditItem(${i})" title="Hapus menu" aria-label="Hapus ${nama}">${ICON_TRASH}</button>
+      </div>`;
+    }).join('');
   }
   const total = editItems.reduce((s, it) => s + it.price * it.qty, 0);
   document.getElementById('editOrderTotal').textContent = rupiah(total);

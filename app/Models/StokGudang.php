@@ -32,6 +32,7 @@ class StokGudang extends Model
         'nama_barang',
         'satuan',
         'stok_saat_ini',
+        'kategori',
     ];
 
     protected $casts = [
