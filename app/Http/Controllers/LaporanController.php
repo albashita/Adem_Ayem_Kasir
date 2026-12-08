@@ -4,14 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Expense;
 use App\Models\Order;
-use App\Models\RiwayatStokGudang;
 use App\Models\StockItem;
-use App\Models\StokGudang;
 use App\Models\StockMovement;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Schema;
 
 class LaporanController extends Controller
 {
@@ -31,6 +28,7 @@ class LaporanController extends Controller
      * - Pengeluaran dari tabel pengeluaran
      * - Pendapatan Bersih = Total Pendapatan - Total Pengeluaran
      * - Pergerakan stok dari tabel pergerakan_stok
+     * - Ringkasan stok per barang (stok awal, masuk, keluar, sisa) KHUSUS Owner
      */
     public function data(Request $request): JsonResponse
     {
@@ -83,17 +81,10 @@ class LaporanController extends Controller
         $totalPengeluaran = (float) $expenses->sum('nominal');
 
         $formattedExpenses = $expenses->map(function ($exp) {
-            // Tanggal pengeluaran + jam saat dicatat (kalau ada), sama seperti Stok
-            $waktu = Carbon::parse($exp->tanggal_pengeluaran);
-            if ($exp->tanggal_dibuat) {
-                $waktu = $waktu->setTimeFrom(Carbon::parse($exp->tanggal_dibuat));
-            }
-
             return [
                 'id'             => $exp->id_pengeluaran,
                 'expense_date'   => Carbon::parse($exp->tanggal_pengeluaran)->format('Y-m-d'),
-                'date'           => $waktu->toIso8601String(),
-                'formatted_date' => $waktu->translatedFormat($exp->tanggal_dibuat ? 'd/m/Y H:i' : 'd/m/Y'),
+                'formatted_date' => Carbon::parse($exp->tanggal_pengeluaran)->translatedFormat('d/m/Y'),
                 'category'       => $exp->kategori,
                 'description'    => $exp->deskripsi ?? '-',
                 'amount'         => (float) $exp->nominal,
@@ -114,18 +105,12 @@ class LaporanController extends Controller
             $stockQuery->whereDate('tanggal_dibuat', '<=', $to);
         }
 
-        $bahanRows = $stockQuery->get();
-
-        $stockMovements = $bahanRows->map(function ($m) {
+        $stockMovements = $stockQuery->get()->map(function ($m) {
             return [
                 'id'        => $m->id_pergerakan_stok,
                 'date'      => $m->tanggal_dibuat?->toIso8601String(),
                 'item_name' => $m->stockItem?->nama_barang ?? $m->nama_barang_snapshot ?? '-',
-                // Stok Bahan (ikan, ayam, dll.) selalu masuk kategori Makanan
-                'category'  => 'makanan',
-                'kategori'  => 'makanan',
-                'modul'     => 'bahan',
-                'date_only' => false,
+                'category'  => 'gudang',
                 'type'      => $m->jenis_pergerakan === 'masuk' ? 'in' : 'out',
                 'qty'       => (int) $m->jumlah,
                 'unit'      => $m->stockItem?->satuan ?? '-',
@@ -135,175 +120,134 @@ class LaporanController extends Controller
             ];
         });
 
-        // 5. Pergerakan Stok Gudang (kategori: makanan / minuman / gudang)
-        $kategoriGudang = Schema::hasColumn('stok_gudang', 'kategori')
-            ? StokGudang::pluck('kategori', 'id_stok_gudang')
-            : collect();
-
-        $gudangQuery = RiwayatStokGudang::query()
-            ->orderByDesc('tanggal')
-            ->orderByDesc('tanggal_dibuat');
-
-        if (! empty($from)) {
-            $gudangQuery->whereDate('tanggal', '>=', $from);
-        }
-        if (! empty($to)) {
-            $gudangQuery->whereDate('tanggal', '<=', $to);
-        }
-
-        $gudangMovements = collect();
-        $gudangRows = $gudangQuery->get();
-
-        foreach ($gudangRows as $r) {
-            // Barang yang sudah dihapus tidak punya kategori -> dianggap gudang
-            $kat = $kategoriGudang[$r->stok_gudang_id] ?? 'gudang';
-
-            // Satu baris riwayat bisa berisi masuk dan keluar sekaligus -> dipecah dua
-            foreach (['masuk' => 'in', 'keluar' => 'out'] as $kolom => $tipe) {
-                $jumlah = (float) $r->{$kolom};
-                if ($jumlah == 0) {
-                    continue;
-                }
-                $gudangMovements->push([
-                    'id'        => 'g' . $r->getKey() . '-' . $tipe,
-                    // Tanggal pencatatan + jam saat disimpan, supaya sama dengan Stok Bahan
-                    'date'      => $r->tanggal_dibuat
-                        ? Carbon::parse($r->tanggal)->setTimeFrom(Carbon::parse($r->tanggal_dibuat))->toIso8601String()
-                        : Carbon::parse($r->tanggal)->toIso8601String(),
-                    'item_name' => $r->nama_barang_snapshot ?? '-',
-                    'category'  => $kat,
-                    'kategori'  => $kat,
-                    'modul'     => 'gudang',
-                    'date_only' => false,
-                    'type'      => $tipe,
-                    'qty'       => $jumlah,
-                    'unit'      => $r->satuan ?? '-',
-                    'source'    => 'Stok Gudang',
-                    'note'      => 'Pencatatan harian',
-                    'user_name' => 'Admin',   // Stok Gudang hanya dikelola Admin
-                ]);
-            }
-        }
-
-        $stockMovements = $stockMovements
-            ->concat($gudangMovements)
-            ->sortByDesc('date')
-            ->values();
-
-        // 6. Ringkasan per barang (Stok Awal, Masuk, Keluar, Sisa pada periode)
-        $stockSummary = $this->ringkasanStok($to, $bahanRows, $gudangRows);
-
-        return response()->json([
+        $payload = [
             'total_pendapatan'  => $totalPendapatan,
             'total_pengeluaran' => $totalPengeluaran,
             'pendapatan_bersih' => $pendapatanBersih,
             'orders'            => $formattedOrders,
             'expenses'          => $formattedExpenses,
             'stock_movements'   => $stockMovements,
-            'stock_summary'     => $stockSummary,
-            'role'              => $request->user()?->role,
-        ]);
+        ];
+
+        // 5. Ringkasan stok per barang: hanya dihitung dan dikirim untuk Owner.
+        //    Untuk role lain kunci ini tidak ada di respons, jadi tidak bisa dilihat
+        //    lewat alamat data di browser.
+        if ($this->isOwner($request)) {
+            $payload['stock_summary'] = $this->stockSummary($from, $to);
+        }
+
+        return response()->json($payload);
     }
 
     /**
-     * Ringkasan stok per barang pada periode laporan.
-     * Sisa dihitung mundur dari stok saat ini (dikurangi pergerakan setelah tanggal "sampai"),
-     * lalu Stok Awal = Sisa - Masuk + Keluar.
+     * Owner = role "owner" atau "superadmin" (sesuaikan bila nama role di database berbeda).
      */
-    private function ringkasanStok(?string $to, $bahanRows, $gudangRows): array
+    private function isOwner(Request $request): bool
     {
-        $r2  = fn ($v) => round((float) $v, 2);
-        $out = [];
+        $role = strtolower((string) ($request->user()?->role ?? ''));
 
-        // ---------- Stok Bahan (selalu kategori makanan) ----------
-        $items    = StockItem::orderBy('nama_barang')->get();
-        $itemIds  = $items->pluck('id_stok_barang')->map(fn ($v) => (int) $v)->all();
-        $periode  = $bahanRows->groupBy('stok_barang_id_stok_barang');
-        $setelah  = empty($to)
-            ? collect()
-            : StockMovement::whereDate('tanggal_dibuat', '>', $to)->get()->groupBy('stok_barang_id_stok_barang');
+        return in_array($role, ['owner', 'superadmin'], true);
+    }
 
-        foreach ($items as $it) {
-            $id     = (int) $it->id_stok_barang;
-            $rows   = $periode->get($id, collect());
-            $masuk  = (float) $rows->where('jenis_pergerakan', 'masuk')->sum('jumlah');
-            $keluar = (float) $rows->where('jenis_pergerakan', 'keluar')->sum('jumlah');
-            $after  = $setelah->get($id, collect());
-            $netAfter = (float) $after->where('jenis_pergerakan', 'masuk')->sum('jumlah')
-                      - (float) $after->where('jenis_pergerakan', 'keluar')->sum('jumlah');
-            $sisa   = (float) $it->stok_saat_ini - $netAfter;
+    /**
+     * Ringkasan stok per barang untuk rentang tanggal [from, to].
+     *
+     * Stok awal dan sisa dihitung mundur dari stok saat ini:
+     *   stok awal = stok saat ini - (masuk - keluar) sejak tanggal "from"
+     *   sisa      = stok saat ini - (masuk - keluar) setelah tanggal "to"
+     * Dengan begitu: sisa = stok awal + masuk - keluar, dan untuk rentang yang
+     * berakhir hari ini, sisa sama dengan stok saat ini di halaman Stok.
+     *
+     * Barang yang sudah dihapus tidak punya stok saat ini, jadi hanya masuk dan
+     * keluarnya yang ditampilkan (dikelompokkan per nama snapshot).
+     */
+    private function stockSummary(?string $from, ?string $to): array
+    {
+        $fromStart = $from ? Carbon::parse($from)->startOfDay() : null;
+        $toEnd     = $to ? Carbon::parse($to)->endOfDay() : null;
 
-            $out[] = [
-                'name' => $it->nama_barang, 'unit' => $it->satuan ?? '-',
-                'kategori' => 'makanan', 'modul' => 'bahan',
-                'dibuat' => $it->tanggal_dibuat ? Carbon::parse($it->tanggal_dibuat)->toIso8601String() : null,
-                'stok_awal' => $r2($sisa - $masuk + $keluar),
-                'masuk' => $r2($masuk), 'keluar' => $r2($keluar), 'sisa' => $r2($sisa),
-            ];
-        }
+        // Jumlah per bahan dan jenis pergerakan, dengan batas waktu opsional
+        $aggregate = function (?Carbon $gte, ?Carbon $lte, ?Carbon $gt = null) {
+            return StockMovement::query()
+                ->selectRaw('stok_barang_id_stok_barang as item_id, nama_barang_snapshot as snap, jenis_pergerakan as jenis, SUM(jumlah) as total')
+                ->when($gte, fn ($q) => $q->where('tanggal_dibuat', '>=', $gte))
+                ->when($lte, fn ($q) => $q->where('tanggal_dibuat', '<=', $lte))
+                ->when($gt, fn ($q) => $q->where('tanggal_dibuat', '>', $gt))
+                ->groupBy('stok_barang_id_stok_barang', 'nama_barang_snapshot', 'jenis_pergerakan')
+                ->get();
+        };
 
-        // Bahan yang sudah dihapus tetapi punya pergerakan pada periode
-        $yatim = $bahanRows->filter(fn ($m) => ! in_array((int) $m->stok_barang_id_stok_barang, $itemIds, true))
-            ->groupBy(fn ($m) => $m->nama_barang_snapshot ?: 'Barang tidak dikenal');
-        foreach ($yatim as $nama => $rows) {
-            $out[] = [
-                'name' => $nama, 'unit' => '-', 'kategori' => 'makanan', 'modul' => 'bahan',
-                'stok_awal' => null,
-                'masuk'  => $r2($rows->where('jenis_pergerakan', 'masuk')->sum('jumlah')),
-                'keluar' => $r2($rows->where('jenis_pergerakan', 'keluar')->sum('jumlah')),
-                'sisa' => null,
-            ];
-        }
-
-        // ---------- Stok Gudang ----------
-        $hasKategori = Schema::hasColumn('stok_gudang', 'kategori');
-        $urut = fn ($r) => Carbon::parse($r->tanggal)->format('Y-m-d') . ' '
-            . ($r->tanggal_dibuat ? Carbon::parse($r->tanggal_dibuat)->format('H:i:s') : '00:00:00') . ' '
-            . str_pad((string) $r->getKey(), 12, '0', STR_PAD_LEFT);
-
-        $periodG = $gudangRows->sortBy($urut)->values()->groupBy('stok_gudang_id');
-        $afterG  = empty($to)
-            ? collect()
-            : RiwayatStokGudang::whereDate('tanggal', '>', $to)->get()->sortBy($urut)->values()->groupBy('stok_gudang_id');
-
-        $masters   = StokGudang::orderBy('nama_barang')->get();
-        $masterIds = $masters->pluck('id_stok_gudang')->map(fn ($v) => (int) $v)->all();
-
-        foreach ($masters as $g) {
-            $id   = (int) $g->id_stok_gudang;
-            $recs = $periodG->get($id, collect());
-            if ($recs->isNotEmpty()) {
-                $awal = (float) $recs->first()->sisa_sebelumnya;
-                $sisa = (float) $recs->last()->sisa;
-            } else {
-                $next = $afterG->get($id, collect())->first();
-                $sisa = $next ? (float) $next->sisa_sebelumnya : (float) $g->stok_saat_ini;
-                $awal = $sisa;
+        // Selisih bersih (masuk - keluar) per bahan
+        $net = function ($rows): array {
+            $out = [];
+            foreach ($rows as $r) {
+                if ($r->item_id === null) {
+                    continue;
+                }
+                $sign = $r->jenis === 'masuk' ? 1 : -1;
+                $out[$r->item_id] = ($out[$r->item_id] ?? 0) + $sign * (int) $r->total;
             }
-            $out[] = [
-                'name' => $g->nama_barang, 'unit' => $g->satuan ?? '-',
-                'kategori' => $hasKategori ? ($g->kategori ?: 'gudang') : 'gudang',
-                'modul' => 'gudang',
-                'dibuat' => $g->tanggal_dibuat ? Carbon::parse($g->tanggal_dibuat)->toIso8601String() : null,
-                'stok_awal' => $r2($awal),
-                'masuk' => $r2($recs->sum('masuk')), 'keluar' => $r2($recs->sum('keluar')),
-                'sisa' => $r2($sisa),
+
+            return $out;
+        };
+
+        $period    = $aggregate($fromStart, $toEnd);                       // masuk & keluar di periode
+        $netSince  = $net($aggregate($fromStart, null));                   // untuk stok awal
+        $netAfter  = $toEnd ? $net($aggregate(null, null, $toEnd)) : [];   // untuk sisa
+
+        // Kelompokkan pergerakan periode per bahan (atau per nama snapshot bila bahan sudah dihapus)
+        $moves = [];
+        foreach ($period as $r) {
+            $key = $r->item_id !== null
+                ? 'i' . $r->item_id
+                : 'd:' . ($r->snap ?: 'Barang tidak dikenal');
+
+            $moves[$key] ??= ['snap' => $r->snap, 'in' => 0, 'out' => 0];
+            $moves[$key][$r->jenis === 'masuk' ? 'in' : 'out'] += (int) $r->total;
+        }
+
+        $rows = [];
+
+        foreach (StockItem::orderBy('nama_barang')->get() as $item) {
+            $key    = 'i' . $item->id_stok_barang;
+            $active = (bool) $item->status_aktif;
+
+            // Bahan nonaktif hanya ditampilkan bila ada pergerakan pada periode ini
+            if (! $active && ! isset($moves[$key])) {
+                continue;
+            }
+
+            $current = (int) $item->stok_saat_ini;
+            $m       = $moves[$key] ?? ['in' => 0, 'out' => 0];
+
+            $rows[] = [
+                'name'    => $item->nama_barang,
+                'unit'    => $item->satuan,
+                'opening' => $current - ($netSince[$item->id_stok_barang] ?? 0),
+                'in'      => $m['in'],
+                'out'     => $m['out'],
+                'closing' => $current - ($netAfter[$item->id_stok_barang] ?? 0),
+                'deleted' => false,
             ];
         }
 
-        $yatimG = $gudangRows->filter(fn ($r) => ! in_array((int) $r->stok_gudang_id, $masterIds, true))
-            ->sortBy($urut)->values()
-            ->groupBy(fn ($r) => $r->nama_barang_snapshot ?: 'Barang tidak dikenal');
-        foreach ($yatimG as $nama => $recs) {
-            $out[] = [
-                'name' => $nama, 'unit' => $recs->last()->satuan ?? '-',
-                'kategori' => 'gudang', 'modul' => 'gudang',
-                'stok_awal' => $r2($recs->first()->sisa_sebelumnya),
-                'masuk' => $r2($recs->sum('masuk')), 'keluar' => $r2($recs->sum('keluar')),
-                'sisa' => $r2($recs->last()->sisa),
+        // Bahan yang sudah dihapus: hanya masuk & keluar
+        foreach ($moves as $key => $m) {
+            if (! str_starts_with($key, 'd:')) {
+                continue;
+            }
+
+            $rows[] = [
+                'name'    => $m['snap'] ?: 'Barang tidak dikenal',
+                'unit'    => null,
+                'opening' => null,
+                'in'      => $m['in'],
+                'out'     => $m['out'],
+                'closing' => null,
+                'deleted' => true,
             ];
         }
 
-        return $out;
+        return $rows;
     }
 }
